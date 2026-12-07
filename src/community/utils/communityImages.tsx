@@ -5,6 +5,20 @@ import priyaAvatar from '@/assets/images/community_avatar_priya_1796539309156.jp
 import snehaAvatar from '@/assets/images/community_avatar_sneha_1796539309701.jpg';
 import kavyaAvatar from '@/assets/images/community_avatar_kavya_1796539309848.jpg';
 
+import supabaseConfig from '../../../supabase-config.json';
+
+const SUPABASE_ORIGIN = (() => {
+  const raw =
+    (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() ||
+    supabaseConfig.url?.trim() ||
+    '';
+  try {
+    return raw ? new URL(raw).origin : null;
+  } catch {
+    return null;
+  }
+})();
+
 const AVATAR_MAP: Record<string, string> = {
   '/src/assets/images/community_avatar_ananya_1796539308970.jpg': ananyaAvatar,
   '/src/assets/images/community_avatar_priya_1796539309156.jpg': priyaAvatar,
@@ -17,8 +31,33 @@ export function resolveCommunityImageUrl(rawUrl?: string | null): string | null 
   const trimmed = rawUrl.trim();
   if (!trimmed) return null;
   if (AVATAR_MAP[trimmed]) return AVATAR_MAP[trimmed];
-  if (trimmed.startsWith('/api/community/images/') && !trimmed.includes('..')) {
+  if (trimmed.startsWith('/api/community/images/') && !trimmed.includes('..') && !trimmed.includes('\\')) {
     return trimmed;
+  }
+  if (SUPABASE_ORIGIN && /^https:\/\//i.test(trimmed)) {
+    if (
+      trimmed.includes('..') ||
+      trimmed.includes('\\') ||
+      /%2e%2e/i.test(trimmed) ||
+      /%5c/i.test(trimmed)
+    ) {
+      return null;
+    }
+    try {
+      const parsed = new URL(trimmed);
+      const decodedPath = decodeURIComponent(parsed.pathname);
+      if (
+        parsed.protocol === 'https:' &&
+        parsed.origin === SUPABASE_ORIGIN &&
+        parsed.pathname.startsWith('/storage/v1/object/public/community-images/') &&
+        !decodedPath.includes('..') &&
+        !decodedPath.includes('\\')
+      ) {
+        return trimmed;
+      }
+    } catch {
+      return null;
+    }
   }
   return null;
 }

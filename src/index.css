@@ -756,12 +756,127 @@
   left: 16px;
 }
 
+/* React Bits — lightweight compositor-only primitives (zero runtime libs) */
+@keyframes rbBlurIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+    filter: blur(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0);
+  }
+}
+
+.rb-blur-word {
+  display: inline-block;
+  animation: rbBlurIn 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--rb-delay, 0ms);
+  will-change: transform, opacity, filter;
+}
+
+@keyframes rbStepEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--rb-step-offset, 12px), 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.rb-step-panel {
+  animation: rbStepEnter 210ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.rb-fade-content {
+  opacity: 0;
+  transform: translate3d(0, 10px, 0);
+  transition: opacity 340ms cubic-bezier(0.16, 1, 0.3, 1),
+              transform 340ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition-delay: var(--rb-fade-delay, 0ms);
+}
+
+.rb-fade-content[data-visible="true"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.rb-spotlight-overlay {
+  opacity: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    360px circle at var(--rb-spot-x, 50%) var(--rb-spot-y, 50%),
+    var(--rb-spot-color, rgba(144, 44, 78, 0.085)),
+    transparent 68%
+  );
+  transition: opacity 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.rb-bento-glow {
+  opacity: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    260px circle at var(--rb-spot-x, 50%) var(--rb-spot-y, 50%),
+    rgba(144, 44, 78, 0.18),
+    transparent 70%
+  );
+  transition: opacity 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Disable desktop hover/spotlight effects completely on touch / coarse pointers */
+@media (hover: hover) and (pointer: fine) {
+  .rb-spotlight-card:hover {
+    border-color: var(--color-berry-300);
+  }
+  .rb-spotlight-card[data-spot-active="true"] .rb-spotlight-overlay {
+    opacity: 1;
+  }
+  .rb-bento-card[data-spot-active="true"] .rb-bento-glow {
+    opacity: 1;
+  }
+  .rb-bento-card:hover {
+    border-color: var(--color-berry-300);
+    box-shadow: var(--shadow-md);
+  }
+}
+
+.rb-pill-indicator {
+  width: calc(100% / var(--rb-pill-count, 5));
+  transform: translate3d(calc(var(--rb-pill-index, 0) * 100%), 0, 0);
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.rb-stepper-fill {
+  transform: scaleX(var(--rb-step-progress, 0));
+  transform-origin: left center;
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  .rb-blur-word,
+  .rb-fade-content,
+  .rb-step-panel {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+    animation: none !important;
+    will-change: auto !important;
+  }
+
+  .rb-spotlight-overlay,
+  .rb-bento-glow {
+    display: none !important;
   }
 }
 

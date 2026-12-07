@@ -83,37 +83,57 @@ export function resolveSupabaseConfig(): ResolvedSupabaseConfig {
   return { projectId, url, apiKey, keyKind };
 }
 
+export function getSupabasePublicStoragePrefix(bucketName: string): string | null {
+  const cfg = resolveSupabaseConfig();
+  if (!cfg.url) return null;
+  const safeBucket = bucketName.replace(/^\/+|\/+$/g, '');
+  return `${cfg.url}/storage/v1/object/public/${safeBucket}/`;
+}
+
+export function isSupabasePublicStorageUrl(rawUrl: string, bucketName: string): boolean {
+  const prefix = getSupabasePublicStoragePrefix(bucketName);
+  if (!prefix) return false;
+  const trimmed = rawUrl.trim();
+  if (
+    trimmed.includes('..') ||
+    trimmed.includes('\\') ||
+    /%2e%2e/i.test(trimmed) ||
+    /%5c/i.test(trimmed)
+  ) {
+    return false;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') return false;
+    const expected = new URL(prefix);
+    if (parsed.origin !== expected.origin) return false;
+    if (!parsed.pathname.startsWith(expected.pathname)) return false;
+    const decodedPath = decodeURIComponent(parsed.pathname);
+    if (decodedPath.includes('..') || decodedPath.includes('\\')) return false;
+    const relative = parsed.pathname.slice(expected.pathname.length);
+    return relative.length > 0 && !relative.startsWith('/');
+  } catch {
+    return false;
+  }
+}
+
 export function logSupabaseStartupDiagnostics(): void {
   const cfg = resolveSupabaseConfig();
-  const missingEnvVars = [
-    'SUPABASE_URL',
-    'SUPABASE_PUBLISHABLE_KEY',
-    'SUPABASE_SERVICE_ROLE_KEY',
-    'VITE_SUPABASE_URL',
-    'VITE_SUPABASE_PUBLISHABLE_KEY',
-  ].filter((name) => !process.env[name]?.trim());
 
   if (!cfg.url || !cfg.apiKey) {
     console.error(
-      '[Supabase] Configuration error: URL or API key is missing. Set SUPABASE_URL/SUPABASE_PUBLISHABLE_KEY (and VITE_SUPABASE_URL/VITE_SUPABASE_PUBLISHABLE_KEY) or configure supabase-config.json.',
+      '[Supabase] Configuration error: URL or publishable key is missing. Set SUPABASE_URL/SUPABASE_PUBLISHABLE_KEY (and VITE_SUPABASE_URL/VITE_SUPABASE_PUBLISHABLE_KEY) or configure supabase-config.json.',
     );
     return;
   }
 
   console.log(
-    `[Supabase] Connected configuration: project=${cfg.projectId ?? 'unknown'}, url=${cfg.url}, keyKind=${cfg.keyKind}.`,
+    `[Supabase] Connected configuration: project=${cfg.projectId ?? 'unknown'}, url=${cfg.url}, keyKind=${cfg.keyKind} (${
+      cfg.keyKind === 'publishable'
+        ? 'zero-service-role mode: enforcing RLS with authenticated user JWTs'
+        : 'server elevated key mode'
+    }).`,
   );
-  if (missingEnvVars.length > 0) {
-    console.info(
-      `[Supabase] Note: Unset env vars (${missingEnvVars.join(', ')}) — using ${
-        process.env.SUPABASE_URL?.trim() ? 'env + ' : ''
-      }supabase-config.json fallback${
-        missingEnvVars.includes('SUPABASE_SERVICE_ROLE_KEY')
-          ? ' (server using publishable key + user Bearer JWTs)'
-          : ''
-      }.`,
-    );
-  }
 }
 
 declare global {

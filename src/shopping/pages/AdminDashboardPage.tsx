@@ -1,14 +1,15 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   CheckCircle2,
+  Copy,
   Database,
   Edit3,
   ExternalLink,
   FolderPlus,
   ImagePlus,
-  KeyRound,
   Lock,
   Plus,
+  RefreshCw,
   Trash2,
 } from 'lucide-react';
 import type {
@@ -72,7 +73,7 @@ export const AdminDashboardPage: React.FC = () => {
   const { categories, refreshShop, showToast } = useShop();
   const [adminStatus, setAdminStatus] = useState<ShopAdminStatus | null>(null);
   const [dbStatus, setDbStatus] = useState<ShopCatalogStatus | null>(null);
-  const [passcode, setPasscode] = useState('');
+  const [checkingAccess, setCheckingAccess] = useState(false);
   const [activeTab, setActiveTab] = useState<'products' | 'categories'>('products');
 
   const [products, setProducts] = useState<ShopProduct[]>([]);
@@ -106,25 +107,22 @@ export const AdminDashboardPage: React.FC = () => {
     void loadAdmin();
   }, [loadAdmin]);
 
-  const handleClaimAdmin = async () => {
+  const handleRefreshAccess = async () => {
+    setCheckingAccess(true);
     try {
-      await shopApi.claimAdmin();
-      showToast('Catalogue Manager access granted.', 'success');
       await loadAdmin();
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Could not claim access', 'error');
+    } finally {
+      setCheckingAccess(false);
     }
   };
 
-  const handlePasscodeLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleCopyUid = async () => {
+    if (!adminStatus?.currentUserUid) return;
     try {
-      await shopApi.loginAdminWithPasscode(passcode);
-      sessionStorage.setItem('mhc_shop_admin_passcode', passcode);
-      showToast('Catalogue Manager unlocked.', 'success');
-      await loadAdmin();
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Invalid passcode', 'error');
+      await navigator.clipboard.writeText(adminStatus.currentUserUid);
+      showToast('Account ID copied to clipboard.', 'success');
+    } catch {
+      showToast('Unable to copy Account ID automatically.', 'error');
     }
   };
 
@@ -274,49 +272,71 @@ export const AdminDashboardPage: React.FC = () => {
         <div className="w-12 h-12 rounded-2xl bg-[#FBF2F5] flex items-center justify-center text-[var(--color-text-brand)]">
           <Lock className="w-6 h-6" aria-hidden="true" />
         </div>
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <h1 className="text-xl font-extrabold text-[var(--color-text-primary)]">
-            Catalogue Manager Access
+            Catalogue Manager Access Restricted
           </h1>
-          <p className="text-sm text-[var(--color-text-secondary)]">
-            Add or update pregnancy and newborn products, verified INR prices, safety notes, and
-            Amazon India / Flipkart links.
+          <p className="text-sm text-[var(--color-text-secondary)] leading-relaxed">
+            Adding or editing MaatruCare catalogue products and uploading shop images is limited to
+            accounts explicitly allowlisted in{' '}
+            <span className="font-mono text-xs bg-[#FAF7F5] px-1.5 py-0.5 rounded border border-[var(--color-border-hairline)]">
+              public.shop_admins
+            </span>{' '}
+            inside Supabase. Self-claiming and passcodes are disabled.
           </p>
         </div>
 
-        {!adminStatus?.adminConfigured && (
-          <button
-            type="button"
-            onClick={handleClaimAdmin}
-            className="w-full min-h-[44px] rounded-2xl bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary-hover)] text-white text-sm font-bold"
-          >
-            Claim Catalogue Manager Access
-          </button>
+        {adminStatus && adminStatus.tableReady === false && (
+          <div className="rounded-2xl bg-[#FFF6EB] border border-[#F2D3AA] p-3.5 text-xs text-[#6B4411]">
+            The <span className="font-mono font-semibold">public.shop_admins</span> table has not
+            been created yet. Run{' '}
+            <span className="font-mono font-semibold">supabase/storage_and_shop_admin_rls.sql</span>{' '}
+            in your Supabase SQL Editor first.
+          </div>
         )}
 
-        <form onSubmit={handlePasscodeLogin} className="space-y-3 pt-2 border-t border-[var(--color-border-hairline)]">
-          <label className="block text-xs font-bold text-[var(--color-text-secondary)]">
-            Or enter server admin passcode
-          </label>
-          <div className="flex gap-2">
-            <div className="flex-1 flex items-center gap-2 rounded-xl border border-[var(--color-border-hairline)] px-3">
-              <KeyRound className="w-4 h-4 text-[var(--color-text-muted)]" aria-hidden="true" />
-              <input
-                type="password"
-                value={passcode}
-                onChange={(e) => setPasscode(e.target.value)}
-                placeholder="Enter passcode"
-                className="w-full py-2 text-sm focus:outline-none"
-              />
+        {adminStatus?.currentUserUid ? (
+          <div className="rounded-2xl bg-[#FAF7F5] border border-[var(--color-border-hairline)] p-4 space-y-2">
+            <p className="text-xs font-bold text-[var(--color-text-secondary)]">
+              Your signed-in Supabase Account ID
+            </p>
+            <div className="flex items-center gap-2">
+              <code className="flex-1 text-xs font-mono text-[var(--color-text-primary)] break-all">
+                {adminStatus.currentUserUid}
+              </code>
+              <button
+                type="button"
+                onClick={() => void handleCopyUid()}
+                className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[var(--color-border-hairline)] text-xs font-semibold text-[var(--color-text-primary)] hover:bg-[#F4F0FA] cursor-pointer"
+              >
+                <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                Copy
+              </button>
             </div>
-            <button
-              type="submit"
-              className="px-4 py-2 rounded-xl bg-[#F4F0FA] text-[#5B3573] text-xs font-bold"
-            >
-              Unlock
-            </button>
+            <p className="text-[11px] text-[var(--color-text-muted)]">
+              If you are the site owner, add this UUID to{' '}
+              <span className="font-mono">public.shop_admins</span> in Supabase Dashboard, then click
+              below.
+            </p>
           </div>
-        </form>
+        ) : (
+          <p className="text-xs text-[var(--color-text-muted)]">
+            Sign in with an allowlisted MaatruCare administrator account to manage the catalogue.
+          </p>
+        )}
+
+        <button
+          type="button"
+          onClick={() => void handleRefreshAccess()}
+          disabled={checkingAccess}
+          className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-2xl bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary-hover)] disabled:opacity-60 text-white text-sm font-bold cursor-pointer"
+        >
+          <RefreshCw
+            className={`w-4 h-4 ${checkingAccess ? 'animate-spin' : ''}`}
+            aria-hidden="true"
+          />
+          {checkingAccess ? 'Checking access…' : 'Re-check Admin Access'}
+        </button>
       </div>
     );
   }

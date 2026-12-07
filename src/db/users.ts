@@ -31,6 +31,11 @@ export interface DbUser {
   updatedAt: string;
 }
 
+export interface SyncUserResult {
+  user: DbUser;
+  isNewUser: boolean;
+}
+
 interface SupabaseUserRow {
   id: number;
   uid: string;
@@ -43,6 +48,18 @@ interface SupabaseUserRow {
   phone: string | null;
   created_at: string;
   updated_at: string;
+}
+
+function normalizeEmail(rawEmail: string): string {
+  return rawEmail.trim().toLowerCase();
+}
+
+function isRealEmail(email: string): boolean {
+  return email.includes('@') && !email.endsWith('@users.local');
+}
+
+function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 }
 
 function mapSupabaseUser(row: SupabaseUserRow): DbUser {
@@ -61,27 +78,50 @@ function mapSupabaseUser(row: SupabaseUserRow): DbUser {
   };
 }
 
-function fallbackGetOrCreateUser(
+function fallbackSyncUser(
   uid: string,
   email: string,
   displayName?: string | null,
-): DbUser {
+  emailVerified = false,
+): SyncUserResult {
   const db = readFallbackDb();
   const now = new Date().toISOString();
-  const existing = db.users.find((u) => u.uid === uid);
-  if (existing) {
-    existing.email = email;
-    if (displayName) existing.displayName = displayName;
-    existing.updatedAt = now;
+  const cleanEmail = normalizeEmail(email);
+  const cleanName = displayName?.trim() || null;
+
+  const existingByUid = db.users.find((u) => u.uid === uid);
+  if (existingByUid) {
+    existingByUid.email = cleanEmail;
+    if (!existingByUid.displayName && cleanName) {
+      existingByUid.displayName = cleanName;
+    }
+    existingByUid.updatedAt = now;
     writeFallbackDb(db);
-    return existing;
+    return { user: existingByUid, isNewUser: false };
+  }
+
+  // Deduplicate verified same-email accounts (e.g., email/password user signing in with Google)
+  if (emailVerified && isRealEmail(cleanEmail)) {
+    const existingByEmail = db.users.find(
+      (u) => normalizeEmail(u.email) === cleanEmail,
+    );
+    if (existingByEmail) {
+      existingByEmail.uid = uid;
+      existingByEmail.email = cleanEmail;
+      if (!existingByEmail.displayName && cleanName) {
+        existingByEmail.displayName = cleanName;
+      }
+      existingByEmail.updatedAt = now;
+      writeFallbackDb(db);
+      return { user: existingByEmail, isNewUser: false };
+    }
   }
 
   const created: FallbackUserRow = {
     id: db.nextUserId++,
     uid,
-    email,
-    displayName: displayName ?? null,
+    email: cleanEmail,
+    displayName: cleanName,
     role: 'patient',
     linkedPatientId: 'pat-kavita',
     ashaId: 'asha-sunita',
@@ -92,7 +132,7 @@ function fallbackGetOrCreateUser(
   };
   db.users.push(created);
   writeFallbackDb(db);
-  return created;
+  return { user: created, isNewUser: true };
 }
 
 function fallbackUpdateUserProfile(uid: string, patch: UserRoleUpdateInput): DbUser | null {
@@ -112,26 +152,114 @@ function fallbackUpdateUserProfile(uid: string, patch: UserRoleUpdateInput): DbU
   return existing;
 }
 
-export async function getOrCreateUser(
+/**
+ * Find or create the user's profile row using their authenticated Supabase Auth UUID.
+ * Preserves existing display name & role for returning users, and relinks legacy rows
+ * that share the exact same server-verified email to prevent duplicate profiles when an
+ * existing email/password user signs in with Google.
+ */
+export async function syncAuthenticatedUser(
   uid: string,
   email: string,
   displayName?: string | null,
   accessToken?: string,
-): Promise<DbUser> {
+  options?: { emailVerified?: boolean },
+): Promise<SyncUserResult> {
+  const emailVerified = Boolean(options?.emailVerified);
+  const cleanEmail = normalizeEmail(email);
+  const cleanName = displayName?.trim() || null;
+
   const supabase = getSupabaseClient(accessToken);
   if (!supabase) {
-    return fallbackGetOrCreateUser(uid, email, displayName);
+    return fallbackSyncUser(uid, cleanEmail, cleanName, emailVerified);
   }
 
   try {
     const now = new Date().toISOString();
+
+    // 1. Primary lookup by Supabase Auth UUID (covers normal sign-ins and auto-linked Google identities).
+    const { data: existingByUid, error: uidLookupError } = await supabase
+      .from('users')
+      .select('*')
+      .eq('uid', uid)
+      .maybeSingle<SupabaseUserRow>();
+
+    if (uidLookupError) {
+      warnSupabaseFallbackOnce('users', uidLookupError);
+      return fallbackSyncUser(uid, cleanEmail, cleanName, emailVerified);
+    }
+
+    if (existingByUid) {
+      const needsEmailUpdate = existingByUid.email !== cleanEmail;
+      const needsNameFill = !existingByUid.display_name?.trim() && Boolean(cleanName);
+      if (needsEmailUpdate || needsNameFill) {
+        const patch: Record<string, unknown> = {
+          email: cleanEmail,
+          updated_at: now,
+        };
+        if (needsNameFill && cleanName) {
+          patch.display_name = cleanName;
+        }
+        const { data: updated, error: updateErr } = await supabase
+          .from('users')
+          .update(patch)
+          .eq('uid', uid)
+          .select('*')
+          .maybeSingle<SupabaseUserRow>();
+        if (!updateErr && updated) {
+          return { user: mapSupabaseUser(updated), isNewUser: false };
+        }
+      }
+      return { user: mapSupabaseUser(existingByUid), isNewUser: false };
+    }
+
+    // 2. If email is server-verified by Supabase Auth (e.g. Google OAuth or confirmed email),
+    //    relink any existing profile row with the exact same lowercase email instead of duplicating it.
+    if (emailVerified && isRealEmail(cleanEmail)) {
+      const escapedEmail = escapeLikePattern(cleanEmail);
+      const { data: candidates, error: emailLookupErr } = await supabase
+        .from('users')
+        .select('*')
+        .ilike('email', escapedEmail)
+        .order('id', { ascending: true })
+        .limit(5);
+
+      if (!emailLookupErr && Array.isArray(candidates) && candidates.length > 0) {
+        const exactMatch = (candidates as SupabaseUserRow[]).find(
+          (row) => normalizeEmail(row.email) === cleanEmail,
+        );
+        if (exactMatch) {
+          const patch: Record<string, unknown> = {
+            uid,
+            email: cleanEmail,
+            updated_at: now,
+          };
+          if (!exactMatch.display_name?.trim() && cleanName) {
+            patch.display_name = cleanName;
+          }
+          const { data: relinked, error: relinkErr } = await supabase
+            .from('users')
+            .update(patch)
+            .eq('id', exactMatch.id)
+            .select('*')
+            .maybeSingle<SupabaseUserRow>();
+
+          if (!relinkErr && relinked) {
+            return { user: mapSupabaseUser(relinked), isNewUser: false };
+          }
+        }
+      }
+    }
+
+    // 3. Create new profile row anchored to the authenticated Supabase Auth UUID.
+    //    Uses upsert(onConflict: 'uid') so concurrent first-login requests remain atomic and idempotent.
     const upsertPayload: Record<string, unknown> = {
       uid,
-      email,
+      email: cleanEmail,
       updated_at: now,
     };
-    if (displayName) {
-      upsertPayload.display_name = displayName;
+    if (cleanName) {
+      upsertPayload.display_name = cleanName;
     }
 
     const { data, error } = await supabase
@@ -142,14 +270,27 @@ export async function getOrCreateUser(
 
     if (error || !data) {
       warnSupabaseFallbackOnce('users', error);
-      return fallbackGetOrCreateUser(uid, email, displayName);
+      return fallbackSyncUser(uid, cleanEmail, cleanName, emailVerified);
     }
 
-    return mapSupabaseUser(data);
+    return { user: mapSupabaseUser(data), isNewUser: true };
   } catch (error) {
     warnSupabaseFallbackOnce('users', error);
-    return fallbackGetOrCreateUser(uid, email, displayName);
+    return fallbackSyncUser(uid, cleanEmail, cleanName, emailVerified);
   }
+}
+
+export async function getOrCreateUser(
+  uid: string,
+  email: string,
+  displayName?: string | null,
+  accessToken?: string,
+  emailVerified = false,
+): Promise<DbUser> {
+  const { user } = await syncAuthenticatedUser(uid, email, displayName, accessToken, {
+    emailVerified,
+  });
+  return user;
 }
 
 export async function updateUserProfile(

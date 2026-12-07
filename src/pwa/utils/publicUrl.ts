@@ -1,3 +1,8 @@
+export const CANONICAL_PUBLIC_APP_URL =
+  'https://maatrucare-429519540900.asia-south1.run.app';
+
+export const CANONICAL_PUBLIC_QR_URL = `${CANONICAL_PUBLIC_APP_URL}/qr`;
+
 export type PublicUrlRejectReason =
   | 'empty'
   | 'invalid'
@@ -13,6 +18,26 @@ export interface PublicUrlValidationResult {
   reason?: PublicUrlRejectReason;
   message?: string;
 }
+
+export type AutomaticQrTargetResult =
+  | {
+      allowed: true;
+      publicUrl: string;
+      source: 'env' | 'window';
+      currentOrigin: string;
+      canonicalUrl: string;
+      canonicalQrUrl: string;
+    }
+  | {
+      allowed: false;
+      publicUrl: '';
+      source: 'blocked';
+      currentOrigin: string;
+      reason: PublicUrlRejectReason;
+      message: string;
+      canonicalUrl: string;
+      canonicalQrUrl: string;
+    };
 
 function isPrivateOrReservedIpv4(hostname: string): boolean {
   const parts = hostname.split('.');
@@ -71,7 +96,7 @@ export function validatePublicHttpsUrl(rawInput: string): PublicUrlValidationRes
       origin: '',
       hostname: '',
       reason: 'empty',
-      message: 'Enter a deployed public HTTPS URL (for example, https://maatrucare.example.com).',
+      message: 'A deployed public HTTPS URL is required to generate the MaatruCare QR code.',
     };
   }
 
@@ -84,7 +109,7 @@ export function validatePublicHttpsUrl(rawInput: string): PublicUrlValidationRes
       origin: '',
       hostname: '',
       reason: 'invalid',
-      message: 'Invalid URL format. Include https:// followed by your public domain.',
+      message: 'Invalid website URL format. A public https:// origin is required.',
     };
   }
 
@@ -97,7 +122,7 @@ export function validatePublicHttpsUrl(rawInput: string): PublicUrlValidationRes
       hostname,
       reason: 'localhost',
       message:
-        'Localhost addresses cannot be encoded in the QR code because mobile devices cannot open them.',
+        'Localhost addresses cannot be used for a public QR code because mobile phones cannot open them.',
     };
   }
 
@@ -108,7 +133,7 @@ export function validatePublicHttpsUrl(rawInput: string): PublicUrlValidationRes
       hostname,
       reason: 'private-network',
       message:
-        'Private network IP addresses cannot be encoded in the public MaatruCare QR code.',
+        'Private network IP addresses cannot be used for the public MaatruCare QR code.',
     };
   }
 
@@ -119,7 +144,7 @@ export function validatePublicHttpsUrl(rawInput: string): PublicUrlValidationRes
       hostname,
       reason: 'ai-studio-preview',
       message:
-        'Private AI Studio preview URLs (ais-dev-* / ais-pre-*) are blocked from QR generation. Deploy MaatruCare to a public HTTPS URL first.',
+        'This private preview URL cannot be used for a public QR code. Open the deployed MaatruCare website to view and download the automatic QR code.',
     };
   }
 
@@ -130,7 +155,7 @@ export function validatePublicHttpsUrl(rawInput: string): PublicUrlValidationRes
       hostname,
       reason: 'not-https',
       message:
-        'PWA installation and service workers require HTTPS. Use your deployed https:// domain.',
+        'Mobile PWA installation and service workers require HTTPS. Open the deployed https:// MaatruCare site instead.',
     };
   }
 
@@ -140,14 +165,70 @@ export function validatePublicHttpsUrl(rawInput: string): PublicUrlValidationRes
       origin: parsed.origin,
       hostname,
       reason: 'invalid',
-      message: 'A fully qualified public domain name is required (for example, https://maatrucare.app).',
+      message: 'A fully qualified public domain name is required for the QR code.',
     };
   }
 
-  // Strip any username/password, path, query string, or hash so QR encodes ONLY the bare public origin
+  // Strip any username/password, path, query string, or hash so QR encodes ONLY the bare public homepage origin
   return {
     valid: true,
     origin: `${parsed.protocol}//${parsed.host}`,
     hostname,
+  };
+}
+
+/**
+ * Resolves the automatic QR target purely from the active browser origin and optional
+ * build-time VITE_PUBLIC_APP_URL — never requiring manual user input.
+ *
+ * - Inside private previews (ais-dev-*, ais-pre-*), localhost, private LAN IPs, or HTTP:
+ *   withholds QR rendering and directs the user to the deployed public MaatruCare site.
+ * - On the deployed public HTTPS website:
+ *   automatically emits the bare public homepage origin (stripping paths like /auth/callback or /qr).
+ */
+export function resolveAutomaticQrTarget(params: {
+  currentOrigin: string;
+  configuredPublicUrl?: string;
+}): AutomaticQrTargetResult {
+  const currentOrigin = params.currentOrigin.trim();
+  const configuredRaw = (params.configuredPublicUrl ?? '').trim();
+  const envCheck = configuredRaw ? validatePublicHttpsUrl(configuredRaw) : null;
+  const canonicalUrl = envCheck?.valid ? envCheck.origin : CANONICAL_PUBLIC_APP_URL;
+  const canonicalQrUrl = `${canonicalUrl}/qr`;
+
+  const windowCheck = validatePublicHttpsUrl(currentOrigin);
+  if (!windowCheck.valid) {
+    return {
+      allowed: false,
+      publicUrl: '',
+      source: 'blocked',
+      currentOrigin,
+      reason: windowCheck.reason ?? 'invalid',
+      message:
+        windowCheck.message ??
+        'This environment URL cannot be used for a public QR code. Open the deployed MaatruCare website instead.',
+      canonicalUrl,
+      canonicalQrUrl,
+    };
+  }
+
+  if (envCheck?.valid) {
+    return {
+      allowed: true,
+      publicUrl: envCheck.origin,
+      source: 'env',
+      currentOrigin,
+      canonicalUrl: envCheck.origin,
+      canonicalQrUrl: `${envCheck.origin}/qr`,
+    };
+  }
+
+  return {
+    allowed: true,
+    publicUrl: windowCheck.origin,
+    source: 'window',
+    currentOrigin,
+    canonicalUrl: windowCheck.origin,
+    canonicalQrUrl: `${windowCheck.origin}/qr`,
   };
 }

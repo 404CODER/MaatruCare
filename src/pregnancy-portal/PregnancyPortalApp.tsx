@@ -1,14 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Activity,
   Baby,
   CalendarCheck2,
   Droplets,
   HeartHandshake,
   Home,
-  MessageCircleHeart,
   Plus,
-  ShoppingBag,
   SmilePlus,
   Stethoscope,
   TrendingUp,
@@ -40,8 +37,8 @@ import { ShoppingModule } from '@/shopping/ShoppingModule';
 import { CommunityView } from '@/community/CommunityView';
 import { EmergencyProvider } from '@/emergency/EmergencyContext';
 import { EmergencyDashboard } from '@/emergency/components/EmergencyDashboard';
-import { EmergencySosButton } from '@/emergency/components/EmergencySosButton';
 import { EmergencyConfirmationModal } from '@/emergency/components/EmergencyConfirmationModal';
+import { PillNav } from '@/shared/components/react-bits/PillNav';
 
 type CareSubTab = 'appointments' | 'asha' | 'progress';
 
@@ -445,6 +442,7 @@ export function PregnancyPortalApp() {
     );
   };
 
+  // Ergonomic 5-tab mobile bottom bar (Wellness, Community, Shopping, Emergency accessible via top menu & Home Quick Access)
   const mobileNavItems = [
     {
       to: '/patient',
@@ -475,14 +473,8 @@ export function PregnancyPortalApp() {
       active: location.pathname.startsWith('/patient/baby-tracker'),
     },
     {
-      to: '/patient/wellness',
-      label: 'Yoga',
-      icon: Activity,
-      active: location.pathname.startsWith('/patient/wellness'),
-    },
-    {
       to: '/patient/appointments',
-      label: 'Appointment',
+      label: 'Visits',
       icon: CalendarCheck2,
       active:
         location.pathname.startsWith('/patient/appointments') ||
@@ -490,26 +482,12 @@ export function PregnancyPortalApp() {
         location.pathname.startsWith('/patient/asha') ||
         location.pathname.startsWith('/patient/progress'),
     },
-    {
-      to: '/patient/shopping',
-      label: 'Shopping',
-      icon: ShoppingBag,
-      active: location.pathname.startsWith('/patient/shopping'),
-    },
-    {
-      to: '/patient/community',
-      label: 'Community',
-      icon: MessageCircleHeart,
-      active: location.pathname.startsWith('/patient/community'),
-    },
   ];
-
-  const isEmergencyPage = location.pathname.startsWith('/patient/emergency');
 
   return (
     <EmergencyProvider>
       <AppShell>
-        <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 pt-5 pb-24 md:pb-8 flex-1 space-y-5">
+        <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 pt-5 pb-20 md:pb-8 flex-1 space-y-5">
         {/* In-App Water Reminder Banner (§10.11 Info Inline Alert) */}
         {waterAlert && (
           <div
@@ -712,40 +690,19 @@ export function PregnancyPortalApp() {
         </Routes>
       </main>
 
-      {!isEmergencyPage && <EmergencySosButton language={lang} variant="floating" />}
       <EmergencyConfirmationModal language={lang} />
 
-      {/* Mobile Fixed Thumb Bottom Nav (§10.8: white surface, 32x4 berry pill above active icon) */}
-      <nav
-        aria-label="Mobile Pregnancy Portal Navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-[var(--color-bg-surface)] border-t border-[var(--color-border-subtle)] shadow-[var(--shadow-lg)] px-0.5 pt-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] grid grid-cols-8 gap-0.5"
-      >
-        {mobileNavItems.map((item) => {
-          const Icon = item.icon;
-          return (
-            <button
-              key={item.to}
-              type="button"
-              aria-current={item.active ? 'page' : undefined}
-              onClick={() => navigate(item.to)}
-              className={`relative min-h-[54px] rounded-[var(--radius-md)] flex flex-col items-center justify-center gap-1 px-0.5 text-[10px] sm:text-[11px] font-semibold transition-colors cursor-pointer ${
-                item.active
-                  ? 'text-[var(--color-text-brand)]'
-                  : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
-              }`}
-            >
-              {item.active && (
-                <span
-                  aria-hidden="true"
-                  className="w-8 h-1 rounded-full bg-[var(--color-berry-600)] absolute top-0.5"
-                />
-              )}
-              <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
-              <span className="truncate max-w-full">{item.label}</span>
-            </button>
-          );
-        })}
-      </nav>
+      {/* Compact Mobile Thumb PillNav (5 ergonomic primary tabs, no duplicate bar) */}
+      <PillNav
+        ariaLabel="Mobile Pregnancy Portal Navigation"
+        items={mobileNavItems.map((item) => ({
+          id: item.to,
+          label: item.label,
+          icon: item.icon,
+          active: item.active,
+          onSelect: () => navigate(item.to),
+        }))}
+      />
     </AppShell>
     </EmergencyProvider>
   );

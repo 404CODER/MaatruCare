@@ -87,4 +87,7 @@ export interface ShopAdminStatus {
   adminConfigured: boolean;
   isAdmin: boolean;
   adminUid: string | null;
+  tableReady?: boolean;
+  currentUserUid?: string | null;
+  authMode?: 'supabase_allowlist';
 }

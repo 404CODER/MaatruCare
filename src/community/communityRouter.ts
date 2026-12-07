@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import express, { type Request, type Response, type Router } from 'express';
 import * as communityRepo from '../db/communityRepo.ts';
-import { getSupabaseClient } from '../db/supabase.ts';
+import { getSupabaseClient, isSupabasePublicStorageUrl } from '../db/supabase.ts';
 import { type AuthRequest, requireAuth } from '../middleware/auth.ts';
 import {
   COMMUNITY_CATEGORIES,
@@ -11,6 +11,7 @@ import {
   type CommunitySortOption,
 } from '../shared/types/community.ts';
 
+const COMMUNITY_BUCKET = 'community-images';
 const VALID_CATEGORIES = new Set<string>(COMMUNITY_CATEGORIES);
 const sseClients = new Set<Response>();
 
@@ -58,8 +59,12 @@ function isValidCommunityImageUrl(raw: unknown): string | null {
   if (raw === null || raw === undefined) return null;
   const trimmed = String(raw).trim();
   if (!trimmed) return null;
-  if (trimmed.includes('..')) return null;
-  if (trimmed.startsWith('/api/community/images/') || trimmed.startsWith('/src/assets/images/')) {
+  if (trimmed.includes('..') || trimmed.includes('\\')) return null;
+  if (
+    trimmed.startsWith('/api/community/images/') ||
+    trimmed.startsWith('/src/assets/images/') ||
+    isSupabasePublicStorageUrl(trimmed, COMMUNITY_BUCKET)
+  ) {
     return trimmed;
   }
   return null;
@@ -197,8 +202,9 @@ export function createCommunityRouter(): Router {
   });
 
   // Upload optional post photo (authenticated users only)
-  router.post('/upload-image', requireAuth, (req: AuthRequest, res: Response) => {
+  router.post('/upload-image', requireAuth, async (req: AuthRequest, res: Response) => {
     try {
+      const uid = req.user!.uid;
       const base64 = String(req.body?.base64 || '');
       if (!base64) {
         res.status(400).json({ error: 'Image data is required.' });
@@ -215,12 +221,79 @@ export function createCommunityRouter(): Router {
         res.status(400).json({ error: 'Unsupported image format. Please upload a JPG, PNG, or WebP photo.' });
         return;
       }
+
+      const sb = getSupabaseClient(req.accessToken);
+      if (!sb || !req.accessToken) {
+        res.status(503).json({ error: 'Authenticated Supabase Storage client is unavailable.' });
+        return;
+      }
+
+      const contentType = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
       const storedName = `post-${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
-      const outPath = communityRepo.getConfinedCommunityImagePath(storedName);
-      fs.writeFileSync(outPath, buf);
-      res.status(201).json({ url: `/api/community/images/${storedName}` });
+      const storagePath = `${uid}/${storedName}`;
+
+      const { error: uploadError } = await sb.storage
+        .from(COMMUNITY_BUCKET)
+        .upload(storagePath, buf, { contentType, upsert: false });
+
+      if (uploadError) {
+        const lower = (uploadError.message || '').toLowerCase();
+        const isRls =
+          lower.includes('row-level security') ||
+          lower.includes('violates') ||
+          lower.includes('403') ||
+          lower.includes('unauthorized');
+        res.status(isRls ? 403 : 502).json({
+          error: isRls
+            ? 'Image upload denied by Supabase Storage policy. Apply supabase/storage_and_shop_admin_rls.sql in Supabase SQL Editor.'
+            : uploadError.message || 'Unable to upload community image.',
+        });
+        return;
+      }
+
+      const { data: publicData } = sb.storage.from(COMMUNITY_BUCKET).getPublicUrl(storagePath);
+      const publicUrl = publicData?.publicUrl || '';
+      if (!isSupabasePublicStorageUrl(publicUrl, COMMUNITY_BUCKET)) {
+        res.status(502).json({ error: 'Unable to resolve public community image URL.' });
+        return;
+      }
+
+      res.status(201).json({ url: publicUrl, path: storagePath, fileName: storedName });
     } catch (err) {
       res.status(400).json({ error: err instanceof Error ? err.message : 'Image upload failed' });
+    }
+  });
+
+  // Delete an authenticated user's own uploaded community image (owner-folder RLS enforced)
+  router.delete('/images/:fileName', requireAuth, async (req: AuthRequest, res: Response) => {
+    try {
+      const uid = req.user!.uid;
+      const safeName = String(req.params.fileName || '').trim();
+      if (!/^post-[a-zA-Z0-9_-]+\.(jpg|jpeg|png|webp)$/.test(safeName)) {
+        res.status(400).json({ error: 'Invalid image filename.' });
+        return;
+      }
+      const sb = getSupabaseClient(req.accessToken);
+      if (!sb || !req.accessToken) {
+        res.status(503).json({ error: 'Authenticated Supabase Storage client is unavailable.' });
+        return;
+      }
+      const storagePath = `${uid}/${safeName}`;
+      const { error } = await sb.storage.from(COMMUNITY_BUCKET).remove([storagePath]);
+      if (error) {
+        const lower = (error.message || '').toLowerCase();
+        const isRls =
+          lower.includes('row-level security') ||
+          lower.includes('403') ||
+          lower.includes('unauthorized');
+        res.status(isRls ? 403 : 502).json({
+          error: isRls ? 'Forbidden: You may only delete your own uploaded images.' : error.message,
+        });
+        return;
+      }
+      res.json({ deleted: true, path: storagePath });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Unable to delete image' });
     }
   });
 

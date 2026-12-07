@@ -18,8 +18,23 @@ function isSupabaseConfigured(): boolean {
   return Boolean(cfg.url && cfg.apiKey);
 }
 
-function getSupabaseAdmin(accessToken?: string) {
+function getShopSupabaseClient(accessToken?: string) {
   return getSupabaseClient(accessToken);
+}
+
+function isRlsOrPermissionError(error: { code?: string; message?: string } | null | undefined): boolean {
+  if (!error) return false;
+  if (error.code === '42501') return true;
+  return /row-level security|permission denied|violates|unauthorized|forbidden/i.test(error.message || '');
+}
+
+function isMissingTableError(error: { code?: string; message?: string } | null | undefined): boolean {
+  if (!error) return false;
+  return (
+    error.code === '42P01' ||
+    error.code === 'PGRST205' ||
+    /does not exist|schema cache/i.test(error.message || '')
+  );
 }
 
 interface ShopLocalStore {
@@ -27,7 +42,8 @@ interface ShopLocalStore {
   categories: ShopCategory[];
   products: ShopProduct[];
   wishlist: ShopWishlistItem[];
-  adminOwnerUid: string | null;
+  /** Legacy cache field — no longer used for authorization (see public.shop_admins). */
+  adminOwnerUid: null;
 }
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
@@ -42,18 +58,22 @@ let memoryCache: ShopLocalStore | null = null;
 let lastSupabaseBootSync = 0;
 
 function ensureDirs() {
-  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-  if (!fs.existsSync(SHOP_IMAGES_DIR)) fs.mkdirSync(SHOP_IMAGES_DIR, { recursive: true });
+  try {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    if (!fs.existsSync(SHOP_IMAGES_DIR)) fs.mkdirSync(SHOP_IMAGES_DIR, { recursive: true });
+  } catch {
+    // Non-fatal on read-only filesystems
+  }
 }
 
-function createFreshStore(existingWishlist: ShopWishlistItem[] = [], existingAdminUid: string | null = null): ShopLocalStore {
+function createFreshStore(existingWishlist: ShopWishlistItem[] = []): ShopLocalStore {
   const validProductIds = new Set(SEED_SHOP_PRODUCTS.map((p) => p.id));
   return {
     schemaVersion: CURRENT_SCHEMA_VERSION,
     categories: JSON.parse(JSON.stringify(SEED_SHOP_CATEGORIES)) as ShopCategory[],
     products: JSON.parse(JSON.stringify(SEED_SHOP_PRODUCTS)) as ShopProduct[],
     wishlist: existingWishlist.filter((w) => validProductIds.has(w.productId)),
-    adminOwnerUid: existingAdminUid,
+    adminOwnerUid: null,
   };
 }
 
@@ -84,16 +104,13 @@ function loadStore(): ShopLocalStore {
           categories: raw.categories,
           products: raw.products,
           wishlist: Array.isArray(raw.wishlist) ? raw.wishlist : [],
-          adminOwnerUid: raw.adminOwnerUid || null,
+          adminOwnerUid: null,
         };
         memoryCache = store;
         return store;
       }
 
-      const upgraded = createFreshStore(
-        Array.isArray(raw.wishlist) ? raw.wishlist : [],
-        raw.adminOwnerUid || null,
-      );
+      const upgraded = createFreshStore(Array.isArray(raw.wishlist) ? raw.wishlist : []);
       saveStore(upgraded);
       return upgraded;
     } catch {
@@ -235,7 +252,7 @@ export async function checkShopSupabaseTables(): Promise<ShopCatalogStatus> {
       missingTables: [...SHOP_TABLES],
     };
   }
-  const sb = getSupabaseAdmin();
+  const sb = getShopSupabaseClient();
   if (!sb) {
     return {
       supabaseConfigured: true,
@@ -264,6 +281,9 @@ export async function checkShopSupabaseTables(): Promise<ShopCatalogStatus> {
       /does not exist|schema cache/i.test(error.message)
     ) {
       missing.push(tbl);
+    } else if (isRlsOrPermissionError(error)) {
+      // Table exists, read simply restricted to authenticated owners (e.g., shop_wishlist_items)
+      anyReachable = true;
     }
   }
 
@@ -283,42 +303,20 @@ export async function syncCatalogWithSupabaseIfReady(): Promise<void> {
   try {
     const status = await checkShopSupabaseTables();
     if (!status.supabaseTablesReady) return;
-    const sb = getSupabaseAdmin();
+    const sb = getShopSupabaseClient();
     if (!sb) return;
 
     const store = loadStore();
 
-    // Sync categories
+    // Read-only public sync from Supabase (writes are restricted to allowlisted shop_admins)
     const { data: catData } = await sb.from('shop_categories').select('*').order('display_order');
     if (catData && catData.length > 0) {
-      const existingIds = new Set(catData.map((r) => String(r.id)));
-      const hasCurrentCategories = store.categories.every((c) => existingIds.has(c.id));
-      if (!hasCurrentCategories) {
-        await sb.from('shop_categories').upsert(store.categories.map(categoryToRow), { onConflict: 'id' });
-      } else {
-        store.categories = catData.map((r) => rowToCategory(r as Record<string, unknown>));
-      }
-    } else {
-      await sb.from('shop_categories').upsert(store.categories.map(categoryToRow), { onConflict: 'id' });
+      store.categories = catData.map((r) => rowToCategory(r as Record<string, unknown>));
     }
 
-    // Sync products: if Supabase still has legacy seed items or is empty, upsert v2 real catalogue
     const { data: prodData } = await sb.from('shop_products').select('*');
     if (prodData && prodData.length > 0) {
-      const dbIds = new Set(prodData.map((r) => String(r.id)));
-      const hasV2Seed = dbIds.has('prod-folvite-5mg') && dbIds.has('prod-omron-hem7120-bp');
-      if (!hasV2Seed) {
-        // Legacy v1 rows in DB: deactivate legacy rows and upsert v2 verified products
-        const legacyIds = prodData.map((r) => String(r.id)).filter((id) => !store.products.some((p) => p.id === id));
-        if (legacyIds.length > 0) {
-          await sb.from('shop_products').update({ is_active: false }).in('id', legacyIds);
-        }
-        await sb.from('shop_products').upsert(store.products.map(productToRow), { onConflict: 'id' });
-      } else {
-        store.products = prodData.map((r) => rowToProduct(r as Record<string, unknown>));
-      }
-    } else {
-      await sb.from('shop_products').upsert(store.products.map(productToRow), { onConflict: 'id' });
+      store.products = prodData.map((r) => rowToProduct(r as Record<string, unknown>));
     }
 
     saveStore(store);
@@ -445,7 +443,7 @@ export async function listWishlist(
 
   const status = await checkShopSupabaseTables();
   if (status.supabaseTablesReady) {
-    const sb = getSupabaseAdmin(accessToken);
+    const sb = getShopSupabaseClient(accessToken);
     if (sb) {
       const { data } = await sb
         .from('shop_wishlist_items')
@@ -495,7 +493,7 @@ export async function toggleWishlist(
 
   let saved = false;
   const status = await checkShopSupabaseTables();
-  const sb = status.supabaseTablesReady ? getSupabaseAdmin(accessToken) : null;
+  const sb = status.supabaseTablesReady ? getShopSupabaseClient(accessToken) : null;
 
   if (existingIdx >= 0) {
     const removed = store.wishlist[existingIdx];
@@ -528,32 +526,71 @@ export async function toggleWishlist(
 }
 
 // ---------------------------------------------------------------------------
-// Admin Catalogue Management (Categories & Recommended Products Only)
+// Admin Authorization & Catalogue Management (Supabase public.shop_admins)
 // ---------------------------------------------------------------------------
 
-export function getShopAdminUid(): string | null {
-  return loadStore().adminOwnerUid;
-}
-
-export function claimShopAdminUid(uid: string): string {
-  const store = loadStore();
-  if (!store.adminOwnerUid) {
-    store.adminOwnerUid = uid;
-    saveStore(store);
+export class ShopAdminPermissionError extends Error {
+  statusCode: number;
+  constructor(message: string, statusCode = 403) {
+    super(message);
+    this.name = 'ShopAdminPermissionError';
+    this.statusCode = statusCode;
   }
-  return store.adminOwnerUid;
 }
 
-export async function upsertCategory(input: {
-  id?: string;
-  name: string;
-  slug?: string;
-  tagline: string;
-  description: string;
-  imageUrl?: string;
-  accentTheme?: ShopCategory['accentTheme'];
-  displayOrder?: number;
-}): Promise<ShopCategory> {
+export async function checkIsShopAdmin(
+  uid: string,
+  accessToken?: string,
+): Promise<{ isAdmin: boolean; tableReady: boolean }> {
+  if (!uid || !accessToken) {
+    return { isAdmin: false, tableReady: true };
+  }
+  const sb = getShopSupabaseClient(accessToken);
+  if (!sb) {
+    return { isAdmin: false, tableReady: false };
+  }
+  try {
+    const { data, error } = await sb
+      .from('shop_admins')
+      .select('user_id')
+      .eq('user_id', uid)
+      .maybeSingle<{ user_id: string }>();
+
+    if (error) {
+      if (isMissingTableError(error)) {
+        return { isAdmin: false, tableReady: false };
+      }
+      // Fail closed on any RLS or network error
+      return { isAdmin: false, tableReady: true };
+    }
+
+    return {
+      isAdmin: Boolean(data?.user_id && data.user_id === uid),
+      tableReady: true,
+    };
+  } catch {
+    return { isAdmin: false, tableReady: false };
+  }
+}
+
+export async function upsertCategory(
+  input: {
+    id?: string;
+    name: string;
+    slug?: string;
+    tagline: string;
+    description: string;
+    imageUrl?: string;
+    accentTheme?: ShopCategory['accentTheme'];
+    displayOrder?: number;
+  },
+  accessToken: string,
+): Promise<ShopCategory> {
+  const sb = getShopSupabaseClient(accessToken);
+  if (!sb || !accessToken) {
+    throw new ShopAdminPermissionError('Authenticated Supabase session required.', 401);
+  }
+
   const store = loadStore();
   const id = input.id?.trim() || `cat-${slugifyText(input.name)}`;
   const existing = store.categories.find((c) => c.id === id);
@@ -571,19 +608,27 @@ export async function upsertCategory(input: {
         : existing?.displayOrder ?? store.categories.length + 1,
   };
 
+  // Write to Supabase FIRST with the authenticated user's JWT so RLS enforces shop_admins
+  const { error } = await sb
+    .from('shop_categories')
+    .upsert(categoryToRow(category), { onConflict: 'id' });
+
+  if (error) {
+    if (isRlsOrPermissionError(error)) {
+      throw new ShopAdminPermissionError(
+        'Forbidden: Your account is not authorized in public.shop_admins to modify categories.',
+        403,
+      );
+    }
+    throw new Error(error.message || 'Failed to save category in Supabase.');
+  }
+
   if (existing) {
     store.categories = store.categories.map((c) => (c.id === id ? category : c));
   } else {
     store.categories.push(category);
   }
   saveStore(store);
-
-  const status = await checkShopSupabaseTables();
-  if (status.supabaseTablesReady) {
-    await getSupabaseAdmin()
-      ?.from('shop_categories')
-      .upsert(categoryToRow(category), { onConflict: 'id' });
-  }
   return category;
 }
 
@@ -591,7 +636,13 @@ export async function createProduct(
   input: Omit<ShopProduct, 'id' | 'slug' | 'createdAt' | 'updatedAt' | 'categorySlug'> & {
     slug?: string;
   },
+  accessToken: string,
 ): Promise<ShopProduct> {
+  const sb = getShopSupabaseClient(accessToken);
+  if (!sb || !accessToken) {
+    throw new ShopAdminPermissionError('Authenticated Supabase session required.', 401);
+  }
+
   const store = loadStore();
   const category = store.categories.find(
     (c) => c.id === input.categoryId || c.slug === input.categoryId,
@@ -638,20 +689,36 @@ export async function createProduct(
     updatedAt: now,
   };
 
+  // Write to Supabase FIRST using caller's JWT so RLS enforces shop_admins
+  const { error } = await sb
+    .from('shop_products')
+    .upsert(productToRow(product), { onConflict: 'id' });
+
+  if (error) {
+    if (isRlsOrPermissionError(error)) {
+      throw new ShopAdminPermissionError(
+        'Forbidden: Your account is not authorized in public.shop_admins to add products.',
+        403,
+      );
+    }
+    throw new Error(error.message || 'Failed to create product in Supabase.');
+  }
+
   store.products.unshift(product);
   saveStore(store);
-
-  const status = await checkShopSupabaseTables();
-  if (status.supabaseTablesReady) {
-    await getSupabaseAdmin()?.from('shop_products').upsert(productToRow(product), { onConflict: 'id' });
-  }
   return product;
 }
 
 export async function updateProduct(
   productId: string,
   patch: Partial<ShopProduct>,
+  accessToken: string,
 ): Promise<ShopProduct> {
+  const sb = getShopSupabaseClient(accessToken);
+  if (!sb || !accessToken) {
+    throw new ShopAdminPermissionError('Authenticated Supabase session required.', 401);
+  }
+
   const store = loadStore();
   const idx = store.products.findIndex((p) => p.id === productId);
   if (idx < 0) throw new Error('Product not found.');
@@ -677,29 +744,49 @@ export async function updateProduct(
     updatedAt: new Date().toISOString(),
   };
 
+  const { error } = await sb
+    .from('shop_products')
+    .upsert(productToRow(updated), { onConflict: 'id' });
+
+  if (error) {
+    if (isRlsOrPermissionError(error)) {
+      throw new ShopAdminPermissionError(
+        'Forbidden: Your account is not authorized in public.shop_admins to update products.',
+        403,
+      );
+    }
+    throw new Error(error.message || 'Failed to update product in Supabase.');
+  }
+
   store.products[idx] = updated;
   saveStore(store);
-
-  const status = await checkShopSupabaseTables();
-  if (status.supabaseTablesReady) {
-    await getSupabaseAdmin()?.from('shop_products').upsert(productToRow(updated), { onConflict: 'id' });
-  }
   return updated;
 }
 
-export async function deleteProduct(productId: string): Promise<void> {
+export async function deleteProduct(productId: string, accessToken: string): Promise<void> {
+  const sb = getShopSupabaseClient(accessToken);
+  if (!sb || !accessToken) {
+    throw new ShopAdminPermissionError('Authenticated Supabase session required.', 401);
+  }
+
   const store = loadStore();
   const idx = store.products.findIndex((p) => p.id === productId);
   if (idx < 0) throw new Error('Product not found.');
 
+  const { error } = await sb.from('shop_products').delete().eq('id', productId);
+  if (error) {
+    if (isRlsOrPermissionError(error)) {
+      throw new ShopAdminPermissionError(
+        'Forbidden: Your account is not authorized in public.shop_admins to delete products.',
+        403,
+      );
+    }
+    throw new Error(error.message || 'Failed to delete product in Supabase.');
+  }
+
   store.products.splice(idx, 1);
   store.wishlist = store.wishlist.filter((w) => w.productId !== productId);
   saveStore(store);
-
-  const status = await checkShopSupabaseTables();
-  if (status.supabaseTablesReady) {
-    await getSupabaseAdmin()?.from('shop_products').delete().eq('id', productId);
-  }
 }
 
 export function getShopImageFilePath(fileName: string): string {

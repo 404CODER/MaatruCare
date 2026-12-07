@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import {
   ArrowLeftRight,
+  Download,
   Eye,
   FileText,
   FileUp,
   Trash2,
   X,
 } from 'lucide-react';
+import { getAuthHeaders } from '@/lib/authToken';
 import type { UltrasoundReport } from '../types/pregnancy';
 import { formatDateDisplay } from '../lib/clinical';
 import ReportDocumentPreview from './ReportDocumentPreview';
@@ -34,6 +36,8 @@ export default function PreviousReportsSection({
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [downloadingFile, setDownloadingFile] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
 
   const selectedReport =
     reports.find((r) => r.id === selectedReportId) ?? reports[0] ?? null;
@@ -58,6 +62,75 @@ export default function PreviousReportsSection({
     } finally {
       setDeletingId(null);
       setConfirmDeleteId(null);
+    }
+  };
+
+  const handleDownloadReport = async (report: UltrasoundReport) => {
+    setDownloadingFile(true);
+    setDownloadError(null);
+    try {
+      const headers = await getAuthHeaders();
+      const resp = await fetch(
+        `/api/reports/${encodeURIComponent(report.id)}/signed-url?download=true`,
+        { headers },
+      );
+      if (resp.ok) {
+        const data = (await resp.json()) as {
+          signedUrl?: string | null;
+          fallbackFileUrl?: string | null;
+          fileName?: string;
+        };
+        const downloadName = data.fileName || report.originalFileName || 'ultrasound-report';
+
+        if (typeof data.signedUrl === 'string' && data.signedUrl.length > 0) {
+          let parsed: URL;
+          try {
+            parsed = new URL(data.signedUrl);
+          } catch {
+            throw new Error('Received an invalid download URL.');
+          }
+          if (parsed.protocol !== 'https:') {
+            throw new Error('Refused insecure download URL.');
+          }
+          const link = document.createElement('a');
+          link.href = parsed.toString();
+          link.download = downloadName;
+          link.rel = 'noopener noreferrer';
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          return;
+        }
+
+        const fallbackPath =
+          typeof data.fallbackFileUrl === 'string' && data.fallbackFileUrl.startsWith('/api/reports/')
+            ? data.fallbackFileUrl
+            : `/api/reports/${encodeURIComponent(report.id)}/file`;
+        const fileResp = await fetch(fallbackPath, { headers });
+        if (!fileResp.ok) {
+          throw new Error('Unable to download saved report file.');
+        }
+        const blob = await fileResp.blob();
+        const blobUrl = URL.createObjectURL(blob);
+        try {
+          const link = document.createElement('a');
+          link.href = blobUrl;
+          link.download = downloadName;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+        } finally {
+          setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+        }
+        return;
+      }
+
+      const errPayload = (await resp.json().catch(() => ({}))) as { error?: string };
+      throw new Error(errPayload.error || 'Unable to authorize report download.');
+    } catch (err) {
+      setDownloadError(err instanceof Error ? err.message : 'Unable to download report.');
+    } finally {
+      setDownloadingFile(false);
     }
   };
 
@@ -172,7 +245,10 @@ export default function PreviousReportsSection({
 
                   <button
                     type="button"
-                    onClick={() => setViewingFileReport(report)}
+                    onClick={() => {
+                      setDownloadError(null);
+                      setViewingFileReport(report);
+                    }}
                     className="mhc-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap"
                   >
                     <Eye className="w-3.5 h-3.5" />
@@ -369,16 +445,21 @@ export default function PreviousReportsSection({
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <a
-                  href={viewingFileReport.fileUrl}
-                  download={viewingFileReport.originalFileName}
-                  className="mhc-btn-secondary px-3 py-1.5 rounded-xl text-xs font-semibold"
-                >
-                  Download
-                </a>
                 <button
                   type="button"
-                  onClick={() => setViewingFileReport(null)}
+                  disabled={downloadingFile}
+                  onClick={() => void handleDownloadReport(viewingFileReport)}
+                  className="mhc-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  {downloadingFile ? 'Preparing…' : 'Download'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDownloadError(null);
+                    setViewingFileReport(null);
+                  }}
                   aria-label="Close document preview"
                   className="p-2 rounded-xl text-[var(--color-text-brand)] hover:bg-[var(--color-bg-surface-sunken)] cursor-pointer"
                 >
@@ -386,6 +467,11 @@ export default function PreviousReportsSection({
                 </button>
               </div>
             </div>
+            {downloadError && (
+              <div className="px-6 py-2.5 bg-red-50 border-b border-red-200 text-xs font-medium text-red-700">
+                {downloadError}
+              </div>
+            )}
             <div className="p-5 overflow-y-auto bg-[var(--color-bg-surface-sunken)]">
               <ReportDocumentPreview
                 url={viewingFileReport.fileUrl}

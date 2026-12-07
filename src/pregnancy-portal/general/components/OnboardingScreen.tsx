@@ -17,6 +17,7 @@ import { useNavigate } from "react-router-dom";
 import { EMERGENCY_COPY } from "@/emergency/i18n";
 import { InstallAppButton } from "@/pwa/components/InstallAppButton";
 import { OfflineSyncStatusCard } from "@/pwa/components/OfflineSyncStatusCard";
+import { Stepper, type StepItem } from "@/shared/components/react-bits/Stepper";
 import { SAMPLE_ASHA_WORKERS } from "../data/mockData";
 import type {
   AppLanguage,
@@ -252,200 +253,288 @@ export function OnboardingScreen({
         />
       </div>
 
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-7 space-y-6">
-          {/* Step 1: Name, Age & Village */}
-          <section className="mhc-card p-6 space-y-5">
-            <div className="flex items-center justify-between gap-4">
-              <h2 className="text-xl font-semibold text-[var(--color-text-primary)] flex items-center gap-2.5">
-                <span className="w-8 h-8 rounded-full bg-[var(--color-berry-600)] text-white text-sm font-bold inline-flex items-center justify-center">
-                  1
-                </span>
-                <span>{COPY.nameLabel[language]}</span>
-              </h2>
-              <SpeakButton text={COPY.nameLabel[language]} language={language} compact />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <label className="sm:col-span-2 block">
-                <span className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1.5">
-                  {COPY.nameLabel[language]}
-                </span>
-                <div className="relative">
-                  <User className="w-5 h-5 text-[var(--color-text-tertiary)] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Kavita Sharma"
-                    className="mhc-input w-full min-h-[52px] pl-11 pr-4 rounded-xl text-lg font-medium"
-                  />
-                </div>
-              </label>
-
-              <label className="block">
-                <span className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1.5">
-                  {COPY.ageLabel[language]}
-                </span>
-                <input
-                  type="number"
-                  min={16}
-                  max={50}
-                  value={age}
-                  onChange={(e) => setAge(e.target.value)}
-                  className="mhc-input w-full min-h-[52px] px-4 rounded-xl text-lg font-medium tabular-nums"
-                />
-              </label>
-            </div>
-
-            <div>
-              <span className="block text-sm font-medium text-[var(--color-text-secondary)] mb-2">
-                {COPY.villageLabel[language]}
-              </span>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {SAMPLE_ASHA_WORKERS.map((worker) => {
-                  const selected = worker.village === village;
-                  return (
-                    <button
-                      key={worker.id}
-                      type="button"
-                      onClick={() => setVillage(worker.village)}
-                      className={`min-h-[56px] px-4 py-3 rounded-xl border text-left flex items-center gap-3 transition-colors cursor-pointer ${
-                        selected
-                          ? "bg-[var(--color-berry-600)] border-[var(--color-border-brand)] text-white"
-                          : "bg-[var(--color-bg-surface-sunken)] border-[var(--color-border-subtle)] text-[var(--color-text-primary)] hover:border-[var(--color-border-brand)]"
-                      }`}
-                    >
-                      <MapPin className={`w-5 h-5 shrink-0 ${selected ? "text-white" : "text-[var(--color-text-tertiary)]"}`} />
-                      <span className="font-semibold text-base whitespace-nowrap truncate">
-                        {worker.village}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </section>
-
-          {/* Step 2: Stage & Due Date */}
-          <section className="mhc-card p-6 space-y-5">
-            <div className="flex items-center justify-between gap-4">
-              <h2 className="text-xl font-semibold text-[var(--color-text-primary)] flex items-center gap-2.5">
-                <span className="w-8 h-8 rounded-full bg-[var(--color-berry-600)] text-white text-sm font-bold inline-flex items-center justify-center">
-                  2
-                </span>
-                <span>{COPY.stageLabel[language]}</span>
-              </h2>
-              <SpeakButton text={COPY.stageLabel[language]} language={language} compact />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              {STAGE_CHOICES.map((choice) => {
-                const active = stage === choice.stage;
-                return (
-                  <button
-                    key={choice.stage}
-                    type="button"
-                    onClick={() => setStage(choice.stage)}
-                    className={`min-h-[88px] p-4 rounded-2xl border text-left flex items-start gap-3 transition-colors cursor-pointer ${
-                      active
-                        ? "bg-[var(--color-berry-600)] border-[var(--color-border-brand)] mhc-mint-glow"
-                        : "bg-[var(--color-bg-surface-sunken)] border-[var(--color-border-subtle)] hover:border-[var(--color-border-brand)]"
-                    }`}
-                  >
-                    <span className="text-3xl leading-none shrink-0" aria-hidden="true">
-                      {choice.emoji}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="font-semibold text-base text-[var(--color-text-primary)]">
-                        {choice.label[language]}
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-7 space-y-4">
+          <Stepper
+            submitOnComplete
+            allowStepJump
+            backLabel={language === "hi" ? "पीछे" : language === "kn" ? "ಹಿಂದೆ" : "Back"}
+            nextLabel={language === "hi" ? "आगे बढ़ें" : language === "kn" ? "ಮುಂದುವರಿಸಿ" : "Continue"}
+            completeLabel={COPY.saveCta[language]}
+            steps={
+              [
+                {
+                  id: "details",
+                  label:
+                    language === "hi"
+                      ? "आपका विवरण"
+                      : language === "kn"
+                        ? "ನಿಮ್ಮ ವಿವರ"
+                        : "Your Details",
+                  shortLabel:
+                    language === "hi" ? "विवरण" : language === "kn" ? "ವಿವರ" : "Details",
+                  content: (
+                    <div className="space-y-5">
+                      <div className="flex items-center justify-between gap-4">
+                        <h2 className="text-lg sm:text-xl font-bold text-[var(--color-text-primary)]">
+                          {COPY.nameLabel[language]}
+                        </h2>
+                        <SpeakButton text={COPY.nameLabel[language]} language={language} compact />
                       </div>
-                      <div className="text-sm text-[var(--color-text-secondary)] mt-0.5">
-                        {choice.sub[language]}
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <label className="sm:col-span-2 block">
+                          <span className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1.5">
+                            {COPY.nameLabel[language]}
+                          </span>
+                          <div className="relative">
+                            <User className="w-5 h-5 text-[var(--color-text-tertiary)] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                            <input
+                              type="text"
+                              value={name}
+                              onChange={(e) => setName(e.target.value)}
+                              placeholder="Kavita Sharma"
+                              className="mhc-input w-full min-h-[52px] pl-11 pr-4 rounded-xl text-base sm:text-lg font-medium"
+                            />
+                          </div>
+                        </label>
+
+                        <label className="block">
+                          <span className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1.5">
+                            {COPY.ageLabel[language]}
+                          </span>
+                          <input
+                            type="number"
+                            min={16}
+                            max={50}
+                            value={age}
+                            onChange={(e) => setAge(e.target.value)}
+                            className="mhc-input w-full min-h-[52px] px-4 rounded-xl text-base sm:text-lg font-medium tabular-nums"
+                          />
+                        </label>
+                      </div>
+
+                      <div>
+                        <span className="block text-sm font-medium text-[var(--color-text-secondary)] mb-2">
+                          {COPY.villageLabel[language]}
+                        </span>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          {SAMPLE_ASHA_WORKERS.map((worker) => {
+                            const selected = worker.village === village;
+                            return (
+                              <button
+                                key={worker.id}
+                                type="button"
+                                onClick={() => setVillage(worker.village)}
+                                className={`min-h-[52px] px-4 py-3 rounded-xl border text-left flex items-center gap-2.5 transition-colors cursor-pointer ${
+                                  selected
+                                    ? "bg-[var(--color-berry-600)] border-[var(--color-border-brand)] text-white"
+                                    : "bg-[var(--color-bg-surface-sunken)] border-[var(--color-border-subtle)] text-[var(--color-text-primary)] hover:border-[var(--color-border-brand)]"
+                                }`}
+                              >
+                                <MapPin
+                                  className={`w-4 h-4 shrink-0 ${
+                                    selected ? "text-white" : "text-[var(--color-text-tertiary)]"
+                                  }`}
+                                />
+                                <span className="font-semibold text-sm sm:text-base whitespace-nowrap truncate">
+                                  {worker.village}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                     </div>
-                  </button>
-                );
-              })}
-            </div>
+                  ),
+                },
+                {
+                  id: "stage",
+                  label:
+                    language === "hi"
+                      ? "चरण और तारीख"
+                      : language === "kn"
+                        ? "ಹಂತ ಮತ್ತು ದಿನಾಂಕ"
+                        : "Stage & Date",
+                  shortLabel:
+                    language === "hi" ? "चरण" : language === "kn" ? "ಹಂತ" : "Stage",
+                  content: (
+                    <div className="space-y-5">
+                      <div className="flex items-center justify-between gap-4">
+                        <h2 className="text-lg sm:text-xl font-bold text-[var(--color-text-primary)]">
+                          {COPY.stageLabel[language]}
+                        </h2>
+                        <SpeakButton text={COPY.stageLabel[language]} language={language} compact />
+                      </div>
 
-            <label className="block">
-              <span className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1.5">
-                {COPY.dueDateLabel[language]}
-              </span>
-              <input
-                type="date"
-                value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
-                className="mhc-input w-full sm:w-auto min-h-[52px] px-4 rounded-xl text-lg font-medium tabular-nums"
-              />
-            </label>
-          </section>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {STAGE_CHOICES.map((choice) => {
+                          const active = stage === choice.stage;
+                          return (
+                            <button
+                              key={choice.stage}
+                              type="button"
+                              onClick={() => setStage(choice.stage)}
+                              className={`min-h-[82px] p-4 rounded-2xl border text-left flex items-start gap-3 transition-colors cursor-pointer ${
+                                active
+                                  ? "bg-[var(--color-berry-600)] border-[var(--color-border-brand)] text-white shadow-[var(--shadow-sm)]"
+                                  : "bg-[var(--color-bg-surface-sunken)] border-[var(--color-border-subtle)] hover:border-[var(--color-border-brand)]"
+                              }`}
+                            >
+                              <span className="text-2xl sm:text-3xl leading-none shrink-0" aria-hidden="true">
+                                {choice.emoji}
+                              </span>
+                              <div className="min-w-0">
+                                <div
+                                  className={`font-semibold text-sm sm:text-base ${
+                                    active ? "text-white" : "text-[var(--color-text-primary)]"
+                                  }`}
+                                >
+                                  {choice.label[language]}
+                                </div>
+                                <div
+                                  className={`text-xs sm:text-sm mt-0.5 ${
+                                    active ? "text-white/85" : "text-[var(--color-text-secondary)]"
+                                  }`}
+                                >
+                                  {choice.sub[language]}
+                                </div>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                        <label className="block">
+                          <span className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1.5">
+                            {COPY.dueDateLabel[language]}
+                          </span>
+                          <input
+                            type="date"
+                            value={dueDate}
+                            onChange={(e) => setDueDate(e.target.value)}
+                            className="mhc-input w-full sm:w-auto min-h-[52px] px-4 rounded-xl text-base sm:text-lg font-medium tabular-nums"
+                          />
+                        </label>
+                        <p className="text-xs sm:text-sm text-[var(--color-text-secondary)] tabular-nums pb-2">
+                          {stage === "postpartum"
+                            ? `Estimated: Postpartum week ${calculatedWeek}`
+                            : `Estimated: Week ${calculatedWeek} of 40`}
+                        </p>
+                      </div>
+                    </div>
+                  ),
+                },
+                {
+                  id: "contact",
+                  label:
+                    language === "hi"
+                      ? "संपर्क और आशा"
+                      : language === "kn"
+                        ? "ಸಂಪರ್ಕ ಮತ್ತು ಆಶಾ"
+                        : "Contact & ASHA",
+                  shortLabel:
+                    language === "hi" ? "आशा" : language === "kn" ? "ಆಶಾ" : "ASHA",
+                  content: (
+                    <div className="space-y-5">
+                      <div className="flex items-center justify-between gap-4">
+                        <h2 className="text-lg sm:text-xl font-bold text-[var(--color-text-primary)]">
+                          {COPY.phoneLabel[language]}
+                        </h2>
+                        <SpeakButton text={COPY.phoneLabel[language]} language={language} compact />
+                      </div>
+
+                      <label className="block">
+                        <span className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1.5">
+                          {COPY.phoneLabel[language]}
+                        </span>
+                        <div className="relative">
+                          <Phone className="w-5 h-5 text-[var(--color-text-tertiary)] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                          <input
+                            type="tel"
+                            value={phone}
+                            onChange={(e) => setPhone(e.target.value)}
+                            placeholder="e.g. 9876543210"
+                            className="mhc-input w-full min-h-[52px] pl-11 pr-4 rounded-xl text-base sm:text-lg font-medium tabular-nums"
+                          />
+                        </div>
+                      </label>
+
+                      <div className="pt-4 border-t border-[var(--color-border-subtle)] space-y-3">
+                        <div className="flex items-center gap-2 text-sm font-semibold text-[var(--color-text-primary)]">
+                          <CheckCircle2 className="w-5 h-5 text-[var(--color-text-brand)] shrink-0" />
+                          <span>
+                            {ashaDetails
+                              ? COPY.autoLinked[language]
+                              : language === "hi"
+                                ? "अपनी आशा कार्यकर्ता की जानकारी 'My ASHA' में दर्ज करें"
+                                : language === "kn"
+                                  ? "ನಿಮ್ಮ ಆಶಾ ಕಾರ್ಯಕರ್ತೆಯ ವಿವರಗಳನ್ನು 'My ASHA' ನಲ್ಲಿ ನಮೂದಿಸಿ"
+                                  : "Enter your ASHA worker's details in the My ASHA tab"}
+                          </span>
+                        </div>
+
+                        {ashaDetails && (
+                          <div className="p-4 rounded-2xl bg-[var(--color-bg-surface-sunken)] border border-[var(--color-border-subtle)] flex items-center gap-4">
+                            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-[var(--color-berry-600)] text-white font-bold text-base sm:text-lg flex items-center justify-center shrink-0">
+                              {ashaDetails.name.slice(0, 2).toUpperCase()}
+                            </div>
+                            <div className="min-w-0">
+                              <div className="text-base sm:text-lg font-bold text-[var(--color-text-primary)] truncate">
+                                {ashaDetails.name}
+                              </div>
+                              <div className="text-xs sm:text-sm text-[var(--color-text-secondary)] truncate">
+                                {ashaDetails.centerName}
+                              </div>
+                              <div className="text-xs sm:text-sm font-medium text-[var(--color-text-brand)] tabular-nums mt-0.5">
+                                {ashaDetails.phone}
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ),
+                },
+              ] satisfies StepItem[]
+            }
+          />
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <button
+              type="button"
+              onClick={onCancel}
+              className="mhc-btn-secondary min-h-[42px] px-4 py-2 rounded-xl text-sm font-medium cursor-pointer"
+            >
+              {language === "hi" ? "वापस जाएं" : language === "kn" ? "ಹಿಂದಕ್ಕೆ" : "Back to Home"}
+            </button>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="submit"
+                className="min-h-[42px] px-3.5 py-2 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-brand-subtle)] hover:border-[var(--color-berry-300)] text-sm font-semibold text-[var(--color-text-brand)] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <span>
+                  {language === "hi" ? "तुरंत सहेजें" : language === "kn" ? "ಈಗಲೇ ಉಳಿಸಿ" : "Save changes"}
+                </span>
+                <ArrowRight className="w-4 h-4 shrink-0" />
+              </button>
+
+              <button
+                type="button"
+                onClick={onResetDemo}
+                className="mhc-btn-secondary min-h-[42px] px-4 py-2 rounded-xl text-sm font-medium inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4 shrink-0" />
+                <span>{COPY.resetDemo[language]}</span>
+              </button>
+            </div>
+          </div>
         </div>
 
-        {/* Step 3: Phone & Auto-linked ASHA */}
-        <div className="lg:col-span-5 space-y-6">
-          <section className="mhc-card p-6 space-y-5">
-            <div className="flex items-center justify-between gap-4">
-              <h2 className="text-xl font-semibold text-[var(--color-text-primary)] flex items-center gap-2.5">
-                <span className="w-8 h-8 rounded-full bg-[var(--color-berry-600)] text-white text-sm font-bold inline-flex items-center justify-center">
-                  3
-                </span>
-                <span>{COPY.phoneLabel[language]}</span>
-              </h2>
-              <SpeakButton text={COPY.phoneLabel[language]} language={language} compact />
-            </div>
-
-            <label className="block">
-              <span className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1.5">
-                {COPY.phoneLabel[language]}
-              </span>
-              <div className="relative">
-                <Phone className="w-5 h-5 text-[var(--color-text-tertiary)] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="e.g. 112233445566"
-                  className="mhc-input w-full min-h-[52px] pl-11 pr-4 rounded-xl text-lg font-medium tabular-nums"
-                />
-              </div>
-            </label>
-
-            <div className="pt-4 border-t border-[var(--color-border-subtle)] space-y-3">
-              <div className="flex items-center gap-2 text-sm font-semibold text-[var(--color-text-primary)]">
-                <CheckCircle2 className="w-5 h-5 shrink-0" />
-                <span>
-                  {ashaDetails
-                    ? COPY.autoLinked[language]
-                    : language === "hi"
-                      ? "अपनी आशा कार्यकर्ता की जानकारी 'My ASHA' में दर्ज करें"
-                      : language === "kn"
-                        ? "ನಿಮ್ಮ ಆಶಾ ಕಾರ್ಯಕರ್ತೆಯ ವಿವರಗಳನ್ನು 'My ASHA' ನಲ್ಲಿ ನಮೂದಿಸಿ"
-                        : "Enter your ASHA worker's details in the My ASHA tab"}
-                </span>
-              </div>
-
-              {ashaDetails && (
-                <div className="p-4 rounded-2xl bg-[var(--color-bg-surface-sunken)] border border-[var(--color-border-subtle)] flex items-center gap-4">
-                  <div className="w-14 h-14 rounded-2xl bg-[var(--color-berry-600)] text-white font-bold text-lg flex items-center justify-center shrink-0">
-                    {ashaDetails.name.slice(0, 2).toUpperCase()}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-lg font-bold text-[var(--color-text-primary)] truncate">
-                      {ashaDetails.name}
-                    </div>
-                    <div className="text-sm text-[var(--color-text-secondary)]">
-                      {ashaDetails.centerName}
-                    </div>
-                    <div className="text-sm font-medium text-[var(--color-text-brand)] tabular-nums mt-0.5">
-                      {ashaDetails.phone}
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          </section>
+        {/* Utility Preferences & App Settings */}
+        <div className="lg:col-span-5 space-y-5">
 
           {/* Water Intake Reminders Settings */}
           <section className="mhc-card p-6 space-y-4">
@@ -656,35 +745,6 @@ export function OnboardingScreen({
 
             <OfflineSyncStatusCard compact />
           </section>
-
-          <div className="space-y-3">
-            <button
-              type="submit"
-              className="mhc-btn-primary w-full min-h-[56px] px-6 py-3.5 rounded-2xl text-lg font-semibold flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <span>{COPY.saveCta[language]}</span>
-              <ArrowRight className="w-5 h-5 shrink-0" />
-            </button>
-
-            <div className="flex items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={onCancel}
-                className="mhc-btn-secondary min-h-[44px] px-4 py-2 rounded-xl text-sm font-medium cursor-pointer"
-              >
-                {language === "hi" ? "वापस जाएं" : language === "kn" ? "ಹಿಂದಕ್ಕೆ" : "Back to Home"}
-              </button>
-
-              <button
-                type="button"
-                onClick={onResetDemo}
-                className="mhc-btn-secondary min-h-[44px] px-4 py-2 rounded-xl text-sm font-medium inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <RotateCcw className="w-4 h-4 shrink-0" />
-                <span>{COPY.resetDemo[language]}</span>
-              </button>
-            </div>
-          </div>
         </div>
       </form>
     </div>

@@ -204,7 +204,11 @@ function normalizePersistedState(
       offlineDrafts: Array.isArray(parsed.offlineDrafts)
         ? parsed.offlineDrafts
         : INITIAL_OFFLINE_DRAFTS,
-      lastSuccessfulSyncAt: parsed.lastSuccessfulSyncAt ?? '2026-12-05T08:00:00.000Z',
+      lastSuccessfulSyncAt:
+        parsed.lastSuccessfulSyncAt &&
+        parsed.lastSuccessfulSyncAt !== '2026-12-05T08:00:00.000Z'
+          ? parsed.lastSuccessfulSyncAt
+          : null,
       settings: { ...DEFAULT_PORTAL_SETTINGS, ...(parsed.settings || {}) },
       patientLang: parsed.patientLang || 'en',
       waterReminders: parsed.waterReminders || {
@@ -231,7 +235,7 @@ function normalizePersistedState(
     benefitDistributions: INITIAL_BENEFIT_DISTRIBUTIONS,
     notifications: INITIAL_NOTIFICATIONS,
     offlineDrafts: INITIAL_OFFLINE_DRAFTS,
-    lastSuccessfulSyncAt: '2026-12-05T08:00:00.000Z',
+    lastSuccessfulSyncAt: null,
     settings: DEFAULT_PORTAL_SETTINGS,
     patientLang: 'en',
     waterReminders: {
@@ -2590,7 +2594,7 @@ export const UnifiedStoreProvider: React.FC<{ children: React.ReactNode }> = ({
       benefitDistributions: INITIAL_BENEFIT_DISTRIBUTIONS,
       notifications: INITIAL_NOTIFICATIONS,
       offlineDrafts: INITIAL_OFFLINE_DRAFTS,
-      lastSuccessfulSyncAt: '2026-12-05T08:00:00.000Z',
+      lastSuccessfulSyncAt: null,
       settings: DEFAULT_PORTAL_SETTINGS,
       patientLang: 'en',
       waterReminders: {

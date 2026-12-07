@@ -10,11 +10,13 @@ import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
 import { createShopRouter } from './src/shop/shopRouter.ts';
 import { createCommunityRouter } from './src/community/communityRouter.ts';
 import { createEmergencyRouter } from './src/emergency/emergencyRouter.ts';
-import { getOrCreateUser, updateUserProfile } from './src/db/users.ts';
+import { getOrCreateUser, syncAuthenticatedUser, updateUserProfile } from './src/db/users.ts';
 import {
   checkSupabaseHealth,
   flushLocalFallbackToSupabase,
+  getSupabaseClient,
   logSupabaseStartupDiagnostics,
+  resolveSupabaseConfig,
 } from './src/db/supabase.ts';
 import {
   createFormSubmission,
@@ -40,13 +42,19 @@ const PORT = Number(process.env.PORT) || 3000;
 const HOST = '0.0.0.0';
 const IS_PROD = process.env.NODE_ENV === 'production';
 
-// Confined server storage directories for ultrasound drafts & uploaded documents
+// Confined local storage directories (retained for legacy files & read-only fallback safety)
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const UPLOADS_DIR = path.resolve(DATA_DIR, 'uploads');
 const DRAFTS_DIR = path.resolve(DATA_DIR, 'drafts');
+const ULTRASOUND_BUCKET = 'ultrasound-reports';
+const ULTRASOUND_SIGNED_URL_TTL_SECONDS = 120;
 
-fs.mkdirSync(UPLOADS_DIR, { recursive: true });
-fs.mkdirSync(DRAFTS_DIR, { recursive: true });
+try {
+  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+  fs.mkdirSync(DRAFTS_DIR, { recursive: true });
+} catch {
+  // Non-fatal on read-only filesystems; new uploads use Supabase Storage.
+}
 
 function computeDefaultDueDate(weeks: number, days: number): string {
   const remainingDays = 280 - (weeks * 7 + days);
@@ -267,6 +275,8 @@ function normalizeMeasurements(input: Record<string, unknown>): DbStoredMeasurem
 interface PendingDraft {
   ownerUid: string;
   storedFileName: string;
+  storagePath: string;
+  storageBackend: 'supabase' | 'local';
   originalFileName: string;
   mimeType: 'application/pdf' | 'image/jpeg' | 'image/png' | 'image/webp' | 'text/plain';
   fileSizeBytes: number;
@@ -274,13 +284,66 @@ interface PendingDraft {
 }
 const pendingDrafts = new Map<string, PendingDraft>();
 
+function isSupabaseReportStoragePath(storedPath: string): boolean {
+  return storedPath.startsWith('reports/') || storedPath.startsWith('drafts/');
+}
+
+function isOwnedUltrasoundStoragePath(
+  storedPath: string,
+  folder: 'drafts' | 'reports',
+  ownerUid: string,
+): boolean {
+  if (!storedPath || !ownerUid) return false;
+  if (storedPath.includes('..') || storedPath.includes('\\')) return false;
+  const parts = storedPath.split('/');
+  if (parts.length !== 3) return false;
+  const [prefix, uidSegment, fileSegment] = parts;
+  if (prefix !== folder || uidSegment !== ownerUid) return false;
+  return /^[a-zA-Z0-9._-]+$/.test(fileSegment);
+}
+
+function formatSupabaseStorageError(
+  err: unknown,
+  fallbackMessage: string,
+): { status: number; message: string } {
+  const raw =
+    err && typeof err === 'object' && 'message' in err
+      ? String((err as { message: unknown }).message)
+      : String(err ?? '');
+  const lower = raw.toLowerCase();
+  if (
+    lower.includes('row-level security') ||
+    lower.includes('violates') ||
+    lower.includes('unauthorized') ||
+    lower.includes('forbidden') ||
+    lower.includes('42501') ||
+    lower.includes('403')
+  ) {
+    return {
+      status: 403,
+      message:
+        'Supabase Storage denied this action. Ensure supabase/storage_and_shop_admin_rls.sql has been applied in your Supabase SQL Editor.',
+    };
+  }
+  if (lower.includes('payload too large') || lower.includes('413') || lower.includes('maximum allowed size')) {
+    return { status: 413, message: 'File exceeds the 15 MB bucket upload limit.' };
+  }
+  if (lower.includes('bucket not found')) {
+    return {
+      status: 503,
+      message: 'Supabase Storage bucket "ultrasound-reports" was not found.',
+    };
+  }
+  return { status: 502, message: raw || fallbackMessage };
+}
+
 function saveDraftMeta(token: string, draft: PendingDraft) {
   pendingDrafts.set(token, draft);
   try {
     const metaPath = resolveConfinedPath(DRAFTS_DIR, `${token}.meta.json`);
     fs.writeFileSync(metaPath, JSON.stringify(draft), 'utf8');
   } catch {
-    // non-fatal
+    // non-fatal (e.g., read-only container)
   }
 }
 
@@ -291,11 +354,38 @@ function getDraftMeta(token: string): PendingDraft | null {
   try {
     const metaPath = resolveConfinedPath(DRAFTS_DIR, `${token}.meta.json`);
     if (fs.existsSync(metaPath)) {
-      const parsed = JSON.parse(fs.readFileSync(metaPath, 'utf8')) as PendingDraft;
+      const parsed = JSON.parse(fs.readFileSync(metaPath, 'utf8')) as Partial<PendingDraft>;
+      if (!parsed.ownerUid || !parsed.storedFileName || !parsed.originalFileName || !parsed.mimeType) {
+        return null;
+      }
+      if (parsed.storageBackend === 'supabase' && parsed.storagePath) {
+        const normalized: PendingDraft = {
+          ownerUid: parsed.ownerUid,
+          storedFileName: parsed.storedFileName,
+          storagePath: parsed.storagePath,
+          storageBackend: 'supabase',
+          originalFileName: parsed.originalFileName,
+          mimeType: parsed.mimeType,
+          fileSizeBytes: Number(parsed.fileSizeBytes ?? 0),
+          createdAt: Number(parsed.createdAt ?? Date.now()),
+        };
+        pendingDrafts.set(token, normalized);
+        return normalized;
+      }
       const filePath = resolveConfinedPath(DRAFTS_DIR, parsed.storedFileName);
       if (fs.existsSync(filePath)) {
-        pendingDrafts.set(token, parsed);
-        return parsed;
+        const normalized: PendingDraft = {
+          ownerUid: parsed.ownerUid,
+          storedFileName: parsed.storedFileName,
+          storagePath: parsed.storedFileName,
+          storageBackend: 'local',
+          originalFileName: parsed.originalFileName,
+          mimeType: parsed.mimeType,
+          fileSizeBytes: Number(parsed.fileSizeBytes ?? 0),
+          createdAt: Number(parsed.createdAt ?? Date.now()),
+        };
+        pendingDrafts.set(token, normalized);
+        return normalized;
       }
     }
   } catch {
@@ -592,8 +682,14 @@ app.get('/api/auth/me', requireAuth, async (req: AuthRequest, res: Response) => 
       return;
     }
     void flushLocalFallbackToSupabase(req.accessToken, uid).catch(() => undefined);
-    const user = await getOrCreateUser(uid, email, displayName, req.accessToken);
-    res.json(user);
+    const { user, isNewUser } = await syncAuthenticatedUser(
+      uid,
+      email,
+      displayName,
+      req.accessToken,
+      { emailVerified: Boolean(req.user?.emailVerified) },
+    );
+    res.json({ ...user, isNewUser });
   } catch (err: unknown) {
     console.error('Failed to sync authenticated user:', err);
     res.status(500).json({ error: 'Unable to load account profile.' });
@@ -611,7 +707,13 @@ app.put('/api/auth/me', requireAuth, async (req: AuthRequest, res: Response) => 
       return;
     }
 
-    await getOrCreateUser(uid, email, tokenName, req.accessToken);
+    await getOrCreateUser(
+      uid,
+      email,
+      tokenName,
+      req.accessToken,
+      Boolean(req.user?.emailVerified),
+    );
 
     const body = (req.body ?? {}) as Record<string, unknown>;
     const role = body.role === 'asha' ? 'asha' : body.role === 'patient' ? 'patient' : undefined;
@@ -1153,57 +1255,88 @@ app.post('/api/reports/extract', requireAuth, upload.single('file'), async (req:
       return;
     }
 
+    const uid = req.user!.uid;
+    const sb = getSupabaseClient(req.accessToken);
+    if (!sb || !req.accessToken) {
+      res.status(503).json({ error: 'Authenticated Supabase Storage client is unavailable.' });
+      return;
+    }
+
     const draftToken = crypto.randomUUID();
     const storedFileName = `${draftToken}${validated.ext}`;
-    const draftPath = resolveConfinedPath(DRAFTS_DIR, storedFileName);
-    fs.writeFileSync(draftPath, file.buffer);
+    const storagePath = `drafts/${uid}/${storedFileName}`;
+
+    const { error: uploadError } = await sb.storage
+      .from(ULTRASOUND_BUCKET)
+      .upload(storagePath, file.buffer, {
+        contentType: validated.mime,
+        upsert: false,
+      });
+
+    if (uploadError) {
+      console.error('Supabase Storage ultrasound draft upload error:', uploadError);
+      const formatted = formatSupabaseStorageError(
+        uploadError,
+        'Unable to store uploaded ultrasound draft securely.',
+      );
+      res.status(formatted.status).json({ error: formatted.message });
+      return;
+    }
 
     saveDraftMeta(draftToken, {
-      ownerUid: req.user!.uid,
+      ownerUid: uid,
       storedFileName,
+      storagePath,
+      storageBackend: 'supabase',
       originalFileName: sanitizeDisplayFileName(file.originalname),
       mimeType: validated.mime,
       fileSizeBytes: file.size,
       createdAt: Date.now(),
     });
 
-    const ai = getGeminiClient();
-    const base64Data = file.buffer.toString('base64');
+    try {
+      const ai = getGeminiClient();
+      const base64Data = file.buffer.toString('base64');
 
-    const response = await withGeminiRetry(() =>
-      ai.models.generateContent({
-        model: 'gemini-3.1-flash-lite',
-        contents: {
-          parts: [
-            {
-              inlineData: {
-                mimeType: validated.mime,
-                data: base64Data,
+      const response = await withGeminiRetry(() =>
+        ai.models.generateContent({
+          model: 'gemini-3.1-flash-lite',
+          contents: {
+            parts: [
+              {
+                inlineData: {
+                  mimeType: validated.mime,
+                  data: base64Data,
+                },
               },
-            },
-            {
-              text: ULTRASOUND_EXTRACTION_PROMPT,
-            },
-          ],
-        },
-        config: {
-          thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
-          responseMimeType: 'application/json',
-          responseSchema: ULTRASOUND_EXTRACTION_SCHEMA,
-        },
-      }),
-    );
+              {
+                text: ULTRASOUND_EXTRACTION_PROMPT,
+              },
+            ],
+          },
+          config: {
+            thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+            responseMimeType: 'application/json',
+            responseSchema: ULTRASOUND_EXTRACTION_SCHEMA,
+          },
+        }),
+      );
 
-    const { measurements, extractionNotes } = parseExtractionResponseText(response.text ?? '{}');
+      const { measurements, extractionNotes } = parseExtractionResponseText(response.text ?? '{}');
 
-    res.json({
-      draftToken,
-      originalFileName: sanitizeDisplayFileName(file.originalname),
-      mimeType: validated.mime,
-      fileSizeBytes: file.size,
-      measurements,
-      extractionNotes,
-    });
+      res.json({
+        draftToken,
+        originalFileName: sanitizeDisplayFileName(file.originalname),
+        mimeType: validated.mime,
+        fileSizeBytes: file.size,
+        measurements,
+        extractionNotes,
+      });
+    } catch (aiErr) {
+      await sb.storage.from(ULTRASOUND_BUCKET).remove([storagePath]).catch(() => undefined);
+      removeDraftMeta(draftToken, false);
+      throw aiErr;
+    }
   } catch (err) {
     console.error('Ultrasound extraction failed:', err);
     const formatted = formatGeminiError(
@@ -1242,48 +1375,79 @@ app.post('/api/reports/extract-text', requireAuth, async (req: AuthRequest, res:
     );
     const textBuffer = Buffer.from(reportText, 'utf8');
 
+    const uid = req.user!.uid;
+    const sb = getSupabaseClient(req.accessToken);
+    if (!sb || !req.accessToken) {
+      res.status(503).json({ error: 'Authenticated Supabase Storage client is unavailable.' });
+      return;
+    }
+
     const draftToken = crypto.randomUUID();
     const storedFileName = `${draftToken}.txt`;
-    const draftPath = resolveConfinedPath(DRAFTS_DIR, storedFileName);
-    fs.writeFileSync(draftPath, textBuffer);
+    const storagePath = `drafts/${uid}/${storedFileName}`;
+
+    const { error: uploadError } = await sb.storage
+      .from(ULTRASOUND_BUCKET)
+      .upload(storagePath, textBuffer, {
+        contentType: 'text/plain',
+        upsert: false,
+      });
+
+    if (uploadError) {
+      console.error('Supabase Storage ultrasound text draft upload error:', uploadError);
+      const formatted = formatSupabaseStorageError(
+        uploadError,
+        'Unable to store pasted ultrasound report draft securely.',
+      );
+      res.status(formatted.status).json({ error: formatted.message });
+      return;
+    }
 
     saveDraftMeta(draftToken, {
-      ownerUid: req.user!.uid,
+      ownerUid: uid,
       storedFileName,
+      storagePath,
+      storageBackend: 'supabase',
       originalFileName: displayFileName,
       mimeType: 'text/plain',
       fileSizeBytes: textBuffer.length,
       createdAt: Date.now(),
     });
 
-    const ai = getGeminiClient();
-    const response = await withGeminiRetry(() =>
-      ai.models.generateContent({
-        model: 'gemini-3.1-flash-lite',
-        contents: `${ULTRASOUND_EXTRACTION_PROMPT}
+    try {
+      const ai = getGeminiClient();
+      const response = await withGeminiRetry(() =>
+        ai.models.generateContent({
+          model: 'gemini-3.1-flash-lite',
+          contents: `${ULTRASOUND_EXTRACTION_PROMPT}
 
 Here is the copy-pasted obstetric ultrasound report text to analyze:
 """
 ${reportText}
 """`,
-        config: {
-          thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
-          responseMimeType: 'application/json',
-          responseSchema: ULTRASOUND_EXTRACTION_SCHEMA,
-        },
-      }),
-    );
+          config: {
+            thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+            responseMimeType: 'application/json',
+            responseSchema: ULTRASOUND_EXTRACTION_SCHEMA,
+          },
+        }),
+      );
 
-    const { measurements, extractionNotes } = parseExtractionResponseText(response.text ?? '{}');
+      const { measurements, extractionNotes } = parseExtractionResponseText(response.text ?? '{}');
 
-    res.json({
-      draftToken,
-      originalFileName: displayFileName,
-      mimeType: 'text/plain',
-      fileSizeBytes: textBuffer.length,
-      measurements,
-      extractionNotes,
-    });
+      res.json({
+        draftToken,
+        originalFileName: displayFileName,
+        mimeType: 'text/plain',
+        fileSizeBytes: textBuffer.length,
+        measurements,
+        extractionNotes,
+      });
+    } catch (aiErr) {
+      await sb.storage.from(ULTRASOUND_BUCKET).remove([storagePath]).catch(() => undefined);
+      removeDraftMeta(draftToken, false);
+      throw aiErr;
+    }
   } catch (err) {
     console.error('Pasted ultrasound text extraction failed:', err);
     const formatted = formatGeminiError(
@@ -1295,14 +1459,27 @@ ${reportText}
 });
 
 // 4. DELETE /api/reports/draft/:token
-app.delete('/api/reports/draft/:token', requireAuth, (req: AuthRequest, res: Response) => {
+app.delete('/api/reports/draft/:token', requireAuth, async (req: AuthRequest, res: Response) => {
   const token = String(req.params.token);
+  const uid = req.user!.uid;
   const draft = getDraftMeta(token);
-  if (draft && draft.ownerUid !== req.user?.uid) {
+  if (draft && draft.ownerUid !== uid) {
     res.status(403).json({ error: 'Forbidden' });
     return;
   }
-  removeDraftMeta(token, true);
+  if (
+    draft &&
+    draft.storageBackend === 'supabase' &&
+    isOwnedUltrasoundStoragePath(draft.storagePath, 'drafts', uid)
+  ) {
+    const sb = getSupabaseClient(req.accessToken);
+    if (sb) {
+      await sb.storage.from(ULTRASOUND_BUCKET).remove([draft.storagePath]).catch((err) => {
+        console.error('Warning removing draft from Supabase Storage:', err);
+      });
+    }
+  }
+  removeDraftMeta(token, draft?.storageBackend === 'local');
   res.json({ discarded: true });
 });
 
@@ -1344,13 +1521,43 @@ app.post('/api/reports', requireAuth, async (req: AuthRequest, res: Response) =>
     );
     const measurements = normalizeMeasurements(body.measurements ?? {});
     const reportId = crypto.randomUUID();
-    const ext = path.extname(draft.storedFileName);
+    const ext = path.extname(draft.storedFileName).toLowerCase();
     const permanentFileName = `${reportId}${ext}`;
+    let persistedStoredFileName = permanentFileName;
+    let movedToSupabasePath: string | null = null;
 
-    const srcPath = resolveConfinedPath(DRAFTS_DIR, draft.storedFileName);
-    const destPath = resolveConfinedPath(UPLOADS_DIR, permanentFileName);
-    fs.renameSync(srcPath, destPath);
-    removeDraftMeta(body.draftToken, false);
+    if (draft.storageBackend === 'supabase') {
+      if (!isOwnedUltrasoundStoragePath(draft.storagePath, 'drafts', uid)) {
+        res.status(403).json({ error: 'Forbidden: Invalid ultrasound draft storage path.' });
+        return;
+      }
+      const sb = getSupabaseClient(req.accessToken);
+      if (!sb || !req.accessToken) {
+        res.status(503).json({ error: 'Authenticated Supabase Storage client is unavailable.' });
+        return;
+      }
+      const destStoragePath = `reports/${uid}/${permanentFileName}`;
+      const { error: moveError } = await sb.storage
+        .from(ULTRASOUND_BUCKET)
+        .move(draft.storagePath, destStoragePath);
+      if (moveError) {
+        console.error('Supabase Storage ultrasound move error:', moveError);
+        const formatted = formatSupabaseStorageError(
+          moveError,
+          'Unable to finalize ultrasound report file in private storage.',
+        );
+        res.status(formatted.status).json({ error: formatted.message });
+        return;
+      }
+      persistedStoredFileName = destStoragePath;
+      movedToSupabasePath = destStoragePath;
+      removeDraftMeta(body.draftToken, false);
+    } else {
+      const srcPath = resolveConfinedPath(DRAFTS_DIR, draft.storedFileName);
+      const destPath = resolveConfinedPath(UPLOADS_DIR, permanentFileName);
+      fs.renameSync(srcPath, destPath);
+      removeDraftMeta(body.draftToken, false);
+    }
 
     const reportName =
       parseNullableString(body.reportName, 120) ??
@@ -1368,21 +1575,30 @@ app.post('/api/reports', requireAuth, async (req: AuthRequest, res: Response) =>
     }
 
     const uploadDate = new Date().toISOString();
-    const storedReport = await createUltrasoundReport({
-      id: reportId,
-      userId: dbUser.id,
-      ownerUid: uid,
-      patientId,
-      reportName,
-      originalFileName: draft.originalFileName,
-      storedFileName: permanentFileName,
-      mimeType: draft.mimeType,
-      fileSizeBytes: draft.fileSizeBytes,
-      uploadDate,
-      measurements,
-      aiExplanation,
-      accessToken: req.accessToken,
-    });
+    let storedReport;
+    try {
+      storedReport = await createUltrasoundReport({
+        id: reportId,
+        userId: dbUser.id,
+        ownerUid: uid,
+        patientId,
+        reportName,
+        originalFileName: draft.originalFileName,
+        storedFileName: persistedStoredFileName,
+        mimeType: draft.mimeType,
+        fileSizeBytes: draft.fileSizeBytes,
+        uploadDate,
+        measurements,
+        aiExplanation,
+        accessToken: req.accessToken,
+      });
+    } catch (dbErr) {
+      if (movedToSupabasePath) {
+        const sb = getSupabaseClient(req.accessToken);
+        await sb?.storage.from(ULTRASOUND_BUCKET).remove([movedToSupabasePath]).catch(() => undefined);
+      }
+      throw dbErr;
+    }
 
     await createFormSubmission({
       ownerUid: uid,
@@ -1518,7 +1734,79 @@ app.get('/api/reports', requireAuth, async (req: AuthRequest, res: Response) => 
   }
 });
 
-// 8. GET /api/reports/:id/file
+// 8a. GET /api/reports/:id/signed-url — Short-lived private signed URL (owner-only via user JWT)
+app.get('/api/reports/:id/signed-url', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const uid = req.user!.uid;
+    const email = req.user?.email || `${uid}@users.local`;
+    const dbUser = await getOrCreateUser(
+      uid,
+      email,
+      typeof req.user?.name === 'string' ? req.user.name : null,
+      req.accessToken,
+    );
+    const id = String(req.params.id);
+
+    const report = await getUltrasoundReportById(dbUser.id, id, req.accessToken);
+    if (!report) {
+      res.status(404).json({ error: 'Report file not found.' });
+      return;
+    }
+
+    const safeFileName = sanitizeDisplayFileName(report.originalFileName);
+    res.setHeader('Cache-Control', 'private, no-store');
+
+    if (!isSupabaseReportStoragePath(report.storedFileName)) {
+      res.json({
+        signedUrl: null,
+        fallbackFileUrl: `/api/reports/${encodeURIComponent(report.id)}/file`,
+        expiresIn: 0,
+        fileName: safeFileName,
+        mimeType: report.mimeType,
+      });
+      return;
+    }
+
+    if (!isOwnedUltrasoundStoragePath(report.storedFileName, 'reports', uid)) {
+      res.status(403).json({ error: 'Forbidden: Report belongs to another user.' });
+      return;
+    }
+
+    const sb = getSupabaseClient(req.accessToken);
+    if (!sb || !req.accessToken) {
+      res.status(503).json({ error: 'Authenticated Supabase Storage client is unavailable.' });
+      return;
+    }
+
+    const wantDownload = req.query.download === 'true';
+    const { data, error } = await sb.storage
+      .from(ULTRASOUND_BUCKET)
+      .createSignedUrl(
+        report.storedFileName,
+        ULTRASOUND_SIGNED_URL_TTL_SECONDS,
+        wantDownload ? { download: safeFileName } : undefined,
+      );
+
+    if (error || !data?.signedUrl) {
+      console.error('Supabase Storage signed URL error:', error);
+      const formatted = formatSupabaseStorageError(error, 'Unable to create private report link.');
+      res.status(formatted.status).json({ error: formatted.message });
+      return;
+    }
+
+    res.json({
+      signedUrl: data.signedUrl,
+      expiresIn: ULTRASOUND_SIGNED_URL_TTL_SECONDS,
+      fileName: safeFileName,
+      mimeType: report.mimeType,
+    });
+  } catch (err) {
+    console.error('Failed to generate signed URL:', err);
+    res.status(500).json({ error: 'Unable to generate private report link.' });
+  }
+});
+
+// 8b. GET /api/reports/:id/file — Streams private scan via short-lived owner signed URL (with legacy local fallback)
 app.get('/api/reports/:id/file', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
     const uid = req.user!.uid;
@@ -1537,16 +1825,71 @@ app.get('/api/reports/:id/file', requireAuth, async (req: AuthRequest, res: Resp
       return;
     }
 
+    const safeFileName = sanitizeDisplayFileName(report.originalFileName);
+
+    if (isSupabaseReportStoragePath(report.storedFileName)) {
+      if (!isOwnedUltrasoundStoragePath(report.storedFileName, 'reports', uid)) {
+        res.status(403).json({ error: 'Forbidden: Report belongs to another user.' });
+        return;
+      }
+      const sb = getSupabaseClient(req.accessToken);
+      if (!sb || !req.accessToken) {
+        res.status(503).json({ error: 'Authenticated Supabase Storage client is unavailable.' });
+        return;
+      }
+
+      const { data: signedData, error: signedError } = await sb.storage
+        .from(ULTRASOUND_BUCKET)
+        .createSignedUrl(report.storedFileName, ULTRASOUND_SIGNED_URL_TTL_SECONDS);
+
+      if (signedError || !signedData?.signedUrl) {
+        console.error('Supabase Storage signed URL error:', signedError);
+        const formatted = formatSupabaseStorageError(
+          signedError,
+          'Stored report file is unavailable.',
+        );
+        res.status(formatted.status).json({ error: formatted.message });
+        return;
+      }
+
+      // Verify signed URL points strictly to the configured Supabase HTTPS origin
+      const cfg = resolveSupabaseConfig();
+      const expectedOrigin = cfg.url ? new URL(cfg.url).origin : null;
+      const parsedSigned = new URL(signedData.signedUrl);
+      if (parsedSigned.protocol !== 'https:' || !expectedOrigin || parsedSigned.origin !== expectedOrigin) {
+        res.status(502).json({ error: 'Invalid storage URL origin.' });
+        return;
+      }
+
+      const upstream = await fetch(parsedSigned.toString());
+      if (!upstream.ok) {
+        res.status(upstream.status === 404 ? 404 : 502).json({
+          error: 'Stored file is no longer available in private storage.',
+        });
+        return;
+      }
+
+      const arrayBuf = await upstream.arrayBuffer();
+      const dispositionType = req.query.download === 'true' ? 'attachment' : 'inline';
+      res.setHeader('Content-Type', report.mimeType);
+      res.setHeader('Content-Disposition', `${dispositionType}; filename="${safeFileName}"`);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.send(Buffer.from(arrayBuf));
+      return;
+    }
+
+    // Legacy local-disk fallback for reports saved before Supabase Storage migration
     const filePath = resolveConfinedPath(UPLOADS_DIR, report.storedFileName);
     if (!fs.existsSync(filePath)) {
       res.status(404).json({ error: 'Stored file is no longer available.' });
       return;
     }
 
-    const safeFileName = sanitizeDisplayFileName(report.originalFileName);
     res.setHeader('Content-Type', report.mimeType);
     res.setHeader('Content-Disposition', `inline; filename="${safeFileName}"`);
     res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'private, no-store');
     res.sendFile(filePath);
   } catch (err) {
     console.error('Failed to serve report file:', err);
@@ -1574,12 +1917,26 @@ app.delete('/api/reports/:id', requireAuth, async (req: AuthRequest, res: Respon
     }
 
     try {
-      const filePath = resolveConfinedPath(UPLOADS_DIR, removed.storedFileName);
-      if (fs.existsSync(filePath)) {
-        fs.unlinkSync(filePath);
+      if (isSupabaseReportStoragePath(removed.storedFileName)) {
+        if (isOwnedUltrasoundStoragePath(removed.storedFileName, 'reports', uid)) {
+          const sb = getSupabaseClient(req.accessToken);
+          if (sb) {
+            const { error: rmErr } = await sb.storage
+              .from(ULTRASOUND_BUCKET)
+              .remove([removed.storedFileName]);
+            if (rmErr) {
+              console.error('Warning removing report file from Supabase Storage:', rmErr);
+            }
+          }
+        }
+      } else {
+        const filePath = resolveConfinedPath(UPLOADS_DIR, removed.storedFileName);
+        if (fs.existsSync(filePath)) {
+          fs.unlinkSync(filePath);
+        }
       }
     } catch (unlinkErr) {
-      console.error('Warning removing report file from disk:', unlinkErr);
+      console.error('Warning removing stored report file:', unlinkErr);
     }
 
     res.json({ deleted: true, id });

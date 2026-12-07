@@ -83,7 +83,7 @@ export default defineConfig({
         globIgnores: ['**/models/**', '**/*.task'],
         maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/auth\/callback/],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,

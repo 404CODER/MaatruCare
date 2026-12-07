@@ -10,15 +10,31 @@ import {
 import { useUnifiedStore } from '@/shared/store/UnifiedStoreContext';
 import { usePwa } from '../PwaContext';
 
+const LEGACY_SEED_SYNC_ISO = '2026-12-05T08:00:00.000Z';
+const MAX_FUTURE_SKEW_MS = 5 * 60 * 1000;
+const MAX_SYNC_AGE_MS = 14 * 24 * 60 * 60 * 1000;
+
+function getValidSyncTimestamp(iso: string | null): Date | null {
+  if (!iso || iso === LEGACY_SEED_SYNC_ISO) return null;
+  const parsed = new Date(iso);
+  const ms = parsed.getTime();
+  if (Number.isNaN(ms)) return null;
+  const now = Date.now();
+  if (ms > now + MAX_FUTURE_SKEW_MS) return null;
+  if (now - ms > MAX_SYNC_AGE_MS) return null;
+  return parsed;
+}
+
 function formatSyncTimestamp(iso: string | null): string {
-  if (!iso) return 'Not yet synced';
+  const validDate = getValidSyncTimestamp(iso);
+  if (!validDate) return 'Not yet synced';
   try {
-    return new Date(iso).toLocaleString(undefined, {
+    return validDate.toLocaleString(undefined, {
       dateStyle: 'medium',
       timeStyle: 'short',
     });
   } catch {
-    return iso.slice(0, 16).replace('T', ' ');
+    return validDate.toISOString().slice(0, 16).replace('T', ' ');
   }
 }
 
@@ -30,6 +46,7 @@ export const OfflineSyncStatusCard: React.FC<{ compact?: boolean }> = ({ compact
 
   const pendingAppointments = state.appointments.filter((a) => a.synced === false).length;
   const pendingChanges = state.offlineDrafts.length + pendingAppointments;
+  const validSyncDate = getValidSyncTimestamp(state.lastSuccessfulSyncAt);
 
   const handleRetrySync = async () => {
     if (syncing) return;
@@ -42,7 +59,11 @@ export const OfflineSyncStatusCard: React.FC<{ compact?: boolean }> = ({ compact
         setSyncMessage('Device is offline. Changes remain safely queued in local storage.');
       } else if (cloudOutcome.lastError) {
         setSyncMessage(cloudOutcome.lastError);
-      } else if (queueOutcome.syncedCount > 0 || cloudOutcome.flushedAppointments > 0 || cloudOutcome.flushedForms > 0) {
+      } else if (
+        queueOutcome.syncedCount > 0 ||
+        cloudOutcome.flushedAppointments > 0 ||
+        cloudOutcome.flushedForms > 0
+      ) {
         setSyncMessage('Synchronisation completed cleanly.');
       } else {
         setSyncMessage('All records are up to date.');
@@ -54,45 +75,85 @@ export const OfflineSyncStatusCard: React.FC<{ compact?: boolean }> = ({ compact
 
   if (compact) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-[var(--radius-md)] bg-[var(--color-bg-surface-subtle)] border border-[var(--color-border-subtle)] text-xs">
-        <div className="flex flex-wrap items-center gap-3">
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-4 py-2.5 rounded-[var(--radius-lg)] bg-[var(--color-bg-surface)] border border-[var(--color-border-subtle)] text-xs"
+      >
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
           <span
-            className={`inline-flex items-center gap-1.5 font-semibold ${
-              isOnline ? 'text-[var(--color-status-success-text)]' : 'text-[var(--color-status-warning-text)]'
+            className={`inline-flex items-center gap-1.5 font-semibold whitespace-nowrap ${
+              isOnline
+                ? 'text-[var(--color-status-success-text)]'
+                : 'text-[var(--color-status-warning-text)]'
             }`}
           >
             {isOnline ? (
-              <Wifi className="w-3.5 h-3.5 text-[var(--color-status-success-icon)]" aria-hidden="true" />
+              <Wifi className="w-3.5 h-3.5 text-[var(--color-status-success-icon)] shrink-0" aria-hidden="true" />
             ) : (
-              <WifiOff className="w-3.5 h-3.5 text-[var(--color-status-warning-icon)]" aria-hidden="true" />
+              <WifiOff className="w-3.5 h-3.5 text-[var(--color-status-warning-icon)] shrink-0" aria-hidden="true" />
             )}
-            <span>{isOnline ? 'Online' : 'Offline'}</span>
+            <span>{isOnline ? 'Online' : 'Offline mode'}</span>
           </span>
 
-          <span className="text-[var(--color-text-secondary)]">
-            Last sync:{' '}
-            <strong className="text-[var(--color-text-primary)] font-semibold">
-              {formatSyncTimestamp(state.lastSuccessfulSyncAt)}
-            </strong>
+          <span aria-hidden="true" className="text-[var(--color-neutral-300)]">
+            ·
           </span>
 
-          <span className="text-[var(--color-text-secondary)]">
+          <span className="text-[var(--color-text-secondary)] whitespace-nowrap">
             Pending changes:{' '}
-            <strong className="text-[var(--color-text-brand)] font-semibold tabular-nums">
+            <strong
+              className={`font-semibold tabular-nums ${
+                pendingChanges > 0
+                  ? 'text-[var(--color-text-brand)]'
+                  : 'text-[var(--color-text-primary)]'
+              }`}
+            >
               {pendingChanges}
             </strong>
           </span>
+
+          {validSyncDate && (
+            <>
+              <span aria-hidden="true" className="text-[var(--color-neutral-300)]">
+                ·
+              </span>
+              <span className="text-[var(--color-text-secondary)] tabular-nums">
+                Last synced:{' '}
+                <strong className="font-semibold text-[var(--color-text-primary)]">
+                  {formatSyncTimestamp(state.lastSuccessfulSyncAt)}
+                </strong>
+              </span>
+            </>
+          )}
+
+          {syncMessage && (
+            <>
+              <span aria-hidden="true" className="text-[var(--color-neutral-300)] hidden sm:inline">
+                ·
+              </span>
+              <span className="font-medium text-[var(--color-text-brand)]">
+                {syncMessage}
+              </span>
+            </>
+          )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => void handleRetrySync()}
-          disabled={syncing || !isOnline}
-          className="min-h-[32px] px-2.5 py-1 rounded-[var(--radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-brand-subtle)] text-xs font-semibold text-[var(--color-text-brand)] inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} aria-hidden="true" />
-          <span>{syncing ? 'Syncing...' : 'Retry synchronisation'}</span>
-        </button>
+        {(pendingChanges > 0 || !validSyncDate || syncing || !isOnline) && (
+          <button
+            type="button"
+            onClick={() => void handleRetrySync()}
+            disabled={syncing || !isOnline}
+            className={`min-h-[34px] px-3 py-1.5 rounded-[var(--radius-md)] border text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+              pendingChanges > 0
+                ? 'border-[var(--color-berry-300)] bg-[var(--color-bg-brand-subtle)] hover:bg-[var(--color-bg-brand-muted)] text-[var(--color-text-brand)]'
+                : 'border-[var(--color-border-subtle)] bg-[var(--color-bg-surface-subtle)] hover:bg-[var(--color-bg-surface-hover)] text-[var(--color-text-primary)]'
+            }`}
+          >
+            <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${syncing ? 'animate-spin' : ''}`} aria-hidden="true" />
+            <span>{syncing ? 'Syncing...' : 'Retry synchronisation'}</span>
+          </button>
+        )}
       </div>
     );
   }
@@ -121,10 +182,10 @@ export const OfflineSyncStatusCard: React.FC<{ compact?: boolean }> = ({ compact
         </div>
 
         <span
-          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-[var(--radius-sm)] text-xs font-bold border ${
+          className={`inline-flex items-center gap-1.5 text-xs font-bold ${
             isOnline
-              ? 'bg-[var(--color-status-success-bg)] text-[var(--color-status-success-text)] border-[var(--color-status-success-border)]'
-              : 'bg-[var(--color-status-warning-bg)] text-[var(--color-status-warning-text)] border-[var(--color-status-warning-border)]'
+              ? 'text-[var(--color-status-success-text)]'
+              : 'text-[var(--color-status-warning-text)]'
           }`}
         >
           {isOnline ? <Wifi className="w-3.5 h-3.5" aria-hidden="true" /> : <WifiOff className="w-3.5 h-3.5" aria-hidden="true" />}

@@ -21,5 +21,13 @@ dev-dist/
 # Test coverage
 coverage/
 
-# Runtime data and user uploads
-data/
+# Runtime data, local fallback stores, caches, and user-uploaded files (root folder only)
+/data/
+/data/shop-store.json
+/data/local-fallback-db.json
+/data/community-store.json
+/data/uploads/
+/data/drafts/
+/data/community-images/
+/data/shop-images/
+

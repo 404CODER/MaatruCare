@@ -60,72 +60,108 @@ export const EmergencySosButton: React.FC<EmergencySosButtonProps> = ({
     );
   }
 
-  // Home Dashboard Banner Variant
+  const cardHeading =
+    language === 'hi'
+      ? 'आपातकालीन सहायता'
+      : language === 'kn'
+        ? 'ತುರ್ತು ಸಹಾಯ'
+        : 'Emergency Assistance';
+
+  const helplinePrefix =
+    language === 'hi'
+      ? 'हेल्पलाइन:'
+      : language === 'kn'
+        ? 'ಸಹಾಯವಾಣಿ:'
+        : 'Helplines:';
+
+  // Compact Home Dashboard Banner Variant (single primary SOS CTA)
   return (
     <section
-      aria-label={copy.sosButtonText}
-      className="rounded-[var(--radius-xl)] border border-[#F4B4AE] bg-gradient-to-r from-[#FDECEA] via-[#FFF9F8] to-[#FFFFFF] shadow-[var(--shadow-sm)] p-4 sm:p-5"
+      aria-label={cardHeading}
+      className="rounded-[var(--radius-lg)] border border-[#F1C6C2] bg-[#FFF9F8] px-4 py-3.5 sm:px-5 sm:py-4"
     >
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-start gap-3.5 min-w-0">
-          <div className="w-12 h-12 rounded-[var(--radius-lg)] bg-[#B42318] text-white flex items-center justify-center shrink-0 shadow-[var(--shadow-xs)]">
-            <ShieldAlert className="w-6 h-6" aria-hidden="true" />
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+        <div className="flex items-start gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-[var(--radius-md)] bg-[#FDECEA] border border-[#F4C4BF] text-[#B42318] flex items-center justify-center shrink-0 mt-0.5">
+            <ShieldAlert className="w-5 h-5" aria-hidden="true" />
           </div>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base sm:text-lg font-extrabold text-[#912018]">
-                {copy.sosButtonText}
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <h2 className="text-sm sm:text-base font-extrabold text-[#7A1B14]">
+                {cardHeading}
               </h2>
               {activeSession && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#B42318] text-white text-xs font-bold">
-                  <span className="w-2 h-2 rounded-full bg-white animate-pulse" aria-hidden="true" />
-                  {copy.sosActiveBadge}
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#B42318]">
+                  <span className="w-2 h-2 rounded-full bg-[#B42318] animate-pulse shrink-0" aria-hidden="true" />
+                  <span>{copy.sosActiveBadge}</span>
                 </span>
               )}
             </div>
-            <p className="text-xs sm:text-sm text-[var(--color-text-secondary)] mt-0.5">
+            <p className="text-xs sm:text-sm text-[var(--color-text-secondary)] leading-snug">
               {copy.sosSubtitle}
             </p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-xs text-[var(--color-text-secondary)]">
+              <span className="inline-flex items-center gap-1.5 tabular-nums">
+                <Users className="w-3.5 h-3.5 text-[#912018] shrink-0" aria-hidden="true" />
+                <span>
+                  {copy.contactsSectionTitle}:{' '}
+                  <strong className="font-bold text-[var(--color-text-primary)]">{contacts.length}</strong>
+                </span>
+              </span>
+              <span aria-hidden="true" className="text-[var(--color-neutral-300)]">
+                ·
+              </span>
+              <span className="inline-flex items-center gap-2">
+                <span>{helplinePrefix}</span>
+                <a
+                  href="tel:108"
+                  className="inline-flex items-center gap-1 font-bold text-[#912018] hover:underline tabular-nums whitespace-nowrap"
+                >
+                  <PhoneCall className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <span>108</span>
+                </a>
+                <span aria-hidden="true" className="text-[var(--color-neutral-300)]">
+                  /
+                </span>
+                <a
+                  href="tel:112"
+                  className="inline-flex items-center gap-1 font-bold text-[#912018] hover:underline tabular-nums whitespace-nowrap"
+                >
+                  <PhoneCall className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <span>112</span>
+                </a>
+              </span>
+            </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0 lg:pl-4">
           <button
             type="button"
             onClick={() => navigate('/patient/emergency')}
-            className="min-h-[48px] px-4 py-2.5 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-surface-hover)] text-xs sm:text-sm font-bold text-[var(--color-text-primary)] inline-flex items-center gap-2 cursor-pointer transition-colors"
+            className="min-h-[42px] px-3.5 py-2 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-surface-hover)] text-xs sm:text-sm font-semibold text-[var(--color-text-primary)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
           >
-            <Users className="w-4 h-4 text-[#B42318]" aria-hidden="true" />
+            <Users className="w-4 h-4 text-[var(--color-text-secondary)] shrink-0" aria-hidden="true" />
             <span>{copy.contactsSectionTitle}</span>
-            <span className="px-1.5 py-0.5 rounded-md bg-[#FDECEA] text-[#912018] text-xs font-extrabold tabular-nums">
-              {contacts.length}
-            </span>
+            <span className="text-[var(--color-text-secondary)] tabular-nums">({contacts.length})</span>
           </button>
-
-          <a
-            href="tel:112"
-            className="min-h-[48px] px-3.5 py-2.5 rounded-[var(--radius-md)] border border-[#F4B4AE] bg-white hover:bg-[#FDECEA] text-xs sm:text-sm font-bold text-[#912018] inline-flex items-center gap-1.5 transition-colors"
-          >
-            <PhoneCall className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>112</span>
-          </a>
 
           {activeSession ? (
             <button
               type="button"
               onClick={() => navigate('/patient/emergency')}
-              className="min-h-[52px] px-5 py-3 rounded-[var(--radius-md)] bg-[#912018] hover:bg-[#7A1B14] text-white font-extrabold text-sm sm:text-base inline-flex items-center gap-2.5 shadow-[var(--shadow-md)] cursor-pointer transition-colors"
+              className="min-h-[42px] px-4 py-2 rounded-[var(--radius-md)] bg-[#912018] hover:bg-[#7A1B14] text-white font-bold text-xs sm:text-sm inline-flex items-center gap-2 whitespace-nowrap shrink-0 shadow-[var(--shadow-xs)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B42318] focus-visible:ring-offset-2"
             >
-              <ShieldAlert className="w-5 h-5 shrink-0" aria-hidden="true" />
+              <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{copy.openEmergencyHub}</span>
             </button>
           ) : (
             <button
               type="button"
               onClick={openSosConfirmation}
-              className="min-h-[52px] px-6 py-3 rounded-[var(--radius-md)] bg-[#B42318] hover:bg-[#912018] active:bg-[#7A1B14] text-white font-extrabold text-sm sm:text-base tracking-wide inline-flex items-center gap-2.5 shadow-[var(--shadow-md)] cursor-pointer transition-colors"
+              className="min-h-[42px] px-4 py-2 rounded-[var(--radius-md)] bg-[#B42318] hover:bg-[#912018] active:bg-[#7A1B14] text-white font-bold text-xs sm:text-sm inline-flex items-center gap-2 whitespace-nowrap shrink-0 shadow-[var(--shadow-xs)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B42318] focus-visible:ring-offset-2"
             >
-              <AlertOctagon className="w-5 h-5 shrink-0" aria-hidden="true" />
+              <AlertOctagon className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{copy.sosButtonText}</span>
             </button>
           )}

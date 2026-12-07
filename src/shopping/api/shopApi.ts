@@ -18,10 +18,6 @@ async function apiRequest<T>(url: string, options: RequestInit = {}): Promise<T>
   if (options.body && !headers['Content-Type']) {
     headers['Content-Type'] = 'application/json';
   }
-  const passcode = sessionStorage.getItem('mhc_shop_admin_passcode');
-  if (passcode) {
-    headers['x-shop-admin-passcode'] = passcode;
-  }
 
   const res = await fetch(url, { ...options, headers });
   const text = await res.text();
@@ -78,17 +74,8 @@ export const shopApi = {
       body: JSON.stringify({ productId }),
     }),
 
-  // Admin Catalogue Management
+  // Admin Catalogue Management (authorized via Supabase public.shop_admins + JWT)
   getAdminStatus: () => apiRequest<ShopAdminStatus>('/api/shop/admin/status'),
-
-  claimAdmin: () =>
-    apiRequest<{ ok: boolean; isAdmin: boolean }>('/api/shop/admin/claim', { method: 'POST' }),
-
-  loginAdminWithPasscode: (passcode: string) =>
-    apiRequest<{ ok: boolean; isAdmin: boolean }>('/api/shop/admin/login', {
-      method: 'POST',
-      body: JSON.stringify({ passcode }),
-    }),
 
   adminGetProducts: () => apiRequest<{ products: ShopProduct[] }>('/api/shop/admin/products'),
 
@@ -147,8 +134,13 @@ export const shopApi = {
     }),
 
   adminUploadImage: (fileName: string, base64: string) =>
-    apiRequest<{ url: string }>('/api/shop/admin/upload-image', {
+    apiRequest<{ url: string; fileName?: string; path?: string }>('/api/shop/admin/upload-image', {
       method: 'POST',
       body: JSON.stringify({ fileName, base64 }),
+    }),
+
+  adminDeleteImage: (fileName: string) =>
+    apiRequest<{ deleted: boolean }>(`/api/shop/admin/images/${encodeURIComponent(fileName)}`, {
+      method: 'DELETE',
     }),
 };

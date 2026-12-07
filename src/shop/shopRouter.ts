@@ -2,14 +2,22 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import express, { type NextFunction, type Request, type Response, type Router } from 'express';
 import * as shopRepo from '../db/shopRepo.ts';
-import { getSupabaseClient } from '../db/supabase.ts';
+import { getSupabaseClient, isSupabasePublicStorageUrl } from '../db/supabase.ts';
 import { type AuthRequest, requireAuth } from '../middleware/auth.ts';
 import type { CatalogSortOption, PregnancyStageTag } from '../shared/types/shop.ts';
 
+const SHOP_IMAGES_BUCKET = 'shop-images';
+
 function isValidImagePath(url: string): boolean {
   if (!url) return false;
-  if (url.startsWith('/api/shop/images/') || url.startsWith('/src/assets/images/') || url.startsWith('/assets/')) {
-    return !url.includes('..');
+  if (url.includes('..') || url.includes('\\')) return false;
+  if (
+    url.startsWith('/api/shop/images/') ||
+    url.startsWith('/src/assets/images/') ||
+    url.startsWith('/assets/') ||
+    isSupabasePublicStorageUrl(url, SHOP_IMAGES_BUCKET)
+  ) {
+    return true;
   }
   try {
     const parsed = new URL(url);
@@ -17,6 +25,30 @@ function isValidImagePath(url: string): boolean {
   } catch {
     return false;
   }
+}
+
+function detectShopImageExtension(buf: Buffer): 'jpg' | 'png' | 'webp' | null {
+  if (buf.length < 12) return null;
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'jpg';
+  if (
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47 &&
+    buf[4] === 0x0d &&
+    buf[5] === 0x0a &&
+    buf[6] === 0x1a &&
+    buf[7] === 0x0a
+  ) {
+    return 'png';
+  }
+  if (
+    buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buf.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return 'webp';
+  }
+  return null;
 }
 
 function validateMarketplaceUrl(raw: unknown, allowedHostSuffix: 'amazon.in' | 'flipkart.com'): string | null {
@@ -38,27 +70,23 @@ function validateMarketplaceUrl(raw: unknown, allowedHostSuffix: 'amazon.in' | '
   }
 }
 
-function isUserShopAdmin(req: AuthRequest): boolean {
-  const uid = req.user?.uid;
-  if (!uid) return false;
-  const adminUid = shopRepo.getShopAdminUid();
-  if (adminUid && adminUid === uid) return true;
-  const envPass = process.env.SHOP_ADMIN_PASSCODE?.trim();
-  const headerPass = req.header('x-shop-admin-passcode')?.trim();
-  if (envPass && headerPass && envPass.length === headerPass.length) {
-    return crypto.timingSafeEqual(Buffer.from(envPass), Buffer.from(headerPass));
-  }
-  return false;
-}
-
-function requireShopAdmin(req: AuthRequest, res: Response, next: NextFunction) {
-  if (!req.user?.uid) {
+async function requireShopAdmin(req: AuthRequest, res: Response, next: NextFunction) {
+  if (!req.user?.uid || !req.accessToken) {
     res.status(401).json({ error: 'Authentication required.' });
     return;
   }
-  if (!isUserShopAdmin(req)) {
+  const { isAdmin, tableReady } = await shopRepo.checkIsShopAdmin(req.user.uid, req.accessToken);
+  if (!tableReady) {
     res.status(403).json({
-      error: 'Catalogue Manager access required. Claim catalogue access or unlock with your admin passcode.',
+      error:
+        'Shop admin allowlist (public.shop_admins) is not initialized yet. Apply supabase/storage_and_shop_admin_rls.sql in Supabase SQL Editor.',
+    });
+    return;
+  }
+  if (!isAdmin) {
+    res.status(403).json({
+      error:
+        'Forbidden: Catalogue Manager access is restricted to accounts manually listed in public.shop_admins.',
     });
     return;
   }
@@ -68,10 +96,10 @@ function requireShopAdmin(req: AuthRequest, res: Response, next: NextFunction) {
 export function createShopRouter(): Router {
   const router = express.Router();
 
-  // Serve locally stored product images (uploaded via admin manager)
+  // Serve legacy locally stored product images (read-only backward compatibility)
   router.get('/images/:fileName', (req: Request, res: Response) => {
     const safeName = String(req.params.fileName).replace(/[^a-zA-Z0-9._-]/g, '');
-    if (!safeName) {
+    if (!safeName || safeName.includes('..')) {
       res.status(404).end();
       return;
     }
@@ -81,15 +109,18 @@ export function createShopRouter(): Router {
       return;
     }
     const ext = safeName.split('.').pop()?.toLowerCase();
+    if (!ext || !['jpg', 'jpeg', 'png', 'webp'].includes(ext)) {
+      res.status(404).end();
+      return;
+    }
     const mime =
       ext === 'png'
         ? 'image/png'
         : ext === 'webp'
           ? 'image/webp'
-          : ext === 'svg'
-            ? 'image/svg+xml'
-            : 'image/jpeg';
+          : 'image/jpeg';
     res.setHeader('Content-Type', mime);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'public, max-age=86400');
     res.sendFile(filePath);
   });
@@ -193,7 +224,7 @@ export function createShopRouter(): Router {
     }
   });
 
-  // Admin Status & Access Claim
+  // Admin Status (strictly backed by Supabase public.shop_admins allowlist)
   router.get('/admin/status', async (req: AuthRequest, res: Response) => {
     const authHeader = req.headers.authorization;
     if (authHeader && authHeader.startsWith('Bearer ')) {
@@ -208,52 +239,50 @@ export function createShopRouter(): Router {
               email: data.user.email || `${data.user.id}@users.local`,
               name: null,
             };
+            req.accessToken = token;
           }
         } catch {
           // ignore optional auth failure on status check
         }
       }
     }
-    const adminUid = shopRepo.getShopAdminUid();
+
+    if (!req.user?.uid || !req.accessToken) {
+      res.json({
+        adminConfigured: true,
+        isAdmin: false,
+        adminUid: null,
+        tableReady: true,
+        currentUserUid: null,
+        authMode: 'supabase_allowlist',
+      });
+      return;
+    }
+
+    const { isAdmin, tableReady } = await shopRepo.checkIsShopAdmin(req.user.uid, req.accessToken);
     res.json({
-      adminConfigured: Boolean(adminUid || process.env.SHOP_ADMIN_PASSCODE),
-      isAdmin: isUserShopAdmin(req),
-      adminUid: adminUid ? `${adminUid.slice(0, 6)}…` : null,
+      adminConfigured: tableReady,
+      isAdmin,
+      adminUid: isAdmin ? req.user.uid : null,
+      tableReady,
+      currentUserUid: req.user.uid,
+      authMode: 'supabase_allowlist',
     });
   });
 
-  router.post('/admin/claim', requireAuth, (req: AuthRequest, res: Response) => {
-    const existing = shopRepo.getShopAdminUid();
-    if (existing && existing !== req.user!.uid) {
-      res.status(403).json({
-        error: 'Catalogue Manager access is already assigned. Enter the catalogue passcode to unlock.',
-      });
-      return;
-    }
-    shopRepo.claimShopAdminUid(req.user!.uid);
-    res.json({ ok: true, isAdmin: true });
+  // Self-claim & passcode unlock are intentionally disabled in zero-service-role mode
+  router.post('/admin/claim', requireAuth, (_req: AuthRequest, res: Response) => {
+    res.status(403).json({
+      error:
+        'Self-claim is disabled. Shop admins must be added manually to public.shop_admins in Supabase.',
+    });
   });
 
-  router.post('/admin/login', requireAuth, (req: AuthRequest, res: Response) => {
-    const passcode = String(req.body?.passcode || '').trim();
-    const envPass = process.env.SHOP_ADMIN_PASSCODE?.trim();
-    if (!envPass) {
-      const existing = shopRepo.getShopAdminUid();
-      if (!existing) {
-        shopRepo.claimShopAdminUid(req.user!.uid);
-        res.json({ ok: true, isAdmin: true });
-        return;
-      }
-      res.status(400).json({
-        error: 'SHOP_ADMIN_PASSCODE is not set on server. Claim access with the primary account instead.',
-      });
-      return;
-    }
-    if (passcode.length === envPass.length && crypto.timingSafeEqual(Buffer.from(passcode), Buffer.from(envPass))) {
-      res.json({ ok: true, isAdmin: true });
-      return;
-    }
-    res.status(401).json({ error: 'Invalid catalogue admin passcode.' });
+  router.post('/admin/login', requireAuth, (_req: AuthRequest, res: Response) => {
+    res.status(403).json({
+      error:
+        'Passcode login is disabled. Shop admins are verified directly via public.shop_admins in Supabase.',
+    });
   });
 
   // Admin Categories & Products
@@ -276,19 +305,23 @@ export function createShopRouter(): Router {
         res.status(400).json({ error: 'Category image must be a valid local path or HTTPS URL.' });
         return;
       }
-      const category = await shopRepo.upsertCategory({
-        id: req.body?.id ? String(req.body.id) : undefined,
-        name,
-        slug: req.body?.slug ? String(req.body.slug) : undefined,
-        tagline,
-        description,
-        imageUrl,
-        accentTheme: req.body?.accentTheme,
-        displayOrder: req.body?.displayOrder !== undefined ? Number(req.body.displayOrder) : undefined,
-      });
+      const category = await shopRepo.upsertCategory(
+        {
+          id: req.body?.id ? String(req.body.id) : undefined,
+          name,
+          slug: req.body?.slug ? String(req.body.slug) : undefined,
+          tagline,
+          description,
+          imageUrl,
+          accentTheme: req.body?.accentTheme,
+          displayOrder: req.body?.displayOrder !== undefined ? Number(req.body.displayOrder) : undefined,
+        },
+        req.accessToken!,
+      );
       res.status(201).json({ category });
     } catch (err) {
-      res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to save category' });
+      const status = err instanceof shopRepo.ShopAdminPermissionError ? err.statusCode : 400;
+      res.status(status).json({ error: err instanceof Error ? err.message : 'Failed to save category' });
     }
   });
 
@@ -333,35 +366,39 @@ export function createShopRouter(): Router {
           )
         : [];
 
-      const product = await shopRepo.createProduct({
-        categoryId,
-        name,
-        brand,
-        productType,
-        shortDescription: String(body.shortDescription || ''),
-        description: String(body.description || body.shortDescription || ''),
-        verifiedPriceInr: verifiedPriceRaw,
-        priceNote: String(body.priceNote || (verifiedPriceRaw ? 'Approx. verified price' : 'View latest price')),
-        amazonUrl,
-        flipkartUrl,
-        images: rawImages,
-        specifications:
-          body.specifications && typeof body.specifications === 'object' ? body.specifications : {},
-        ingredientsOrMaterials: String(body.ingredientsOrMaterials || ''),
-        intendedUse: String(body.intendedUse || ''),
-        safetyWarnings: String(body.safetyWarnings || ''),
-        medicalDisclaimerRequired: Boolean(body.medicalDisclaimerRequired),
-        pregnancyStages: stages,
-        popularityScore: Number(body.popularityScore || 80),
-        isFeatured: Boolean(body.isFeatured),
-        isPopular: Boolean(body.isPopular),
-        isRecommended: Boolean(body.isRecommended),
-        isActive: body.isActive === undefined ? true : Boolean(body.isActive),
-      });
+      const product = await shopRepo.createProduct(
+        {
+          categoryId,
+          name,
+          brand,
+          productType,
+          shortDescription: String(body.shortDescription || ''),
+          description: String(body.description || body.shortDescription || ''),
+          verifiedPriceInr: verifiedPriceRaw,
+          priceNote: String(body.priceNote || (verifiedPriceRaw ? 'Approx. verified price' : 'View latest price')),
+          amazonUrl,
+          flipkartUrl,
+          images: rawImages,
+          specifications:
+            body.specifications && typeof body.specifications === 'object' ? body.specifications : {},
+          ingredientsOrMaterials: String(body.ingredientsOrMaterials || ''),
+          intendedUse: String(body.intendedUse || ''),
+          safetyWarnings: String(body.safetyWarnings || ''),
+          medicalDisclaimerRequired: Boolean(body.medicalDisclaimerRequired),
+          pregnancyStages: stages,
+          popularityScore: Number(body.popularityScore || 80),
+          isFeatured: Boolean(body.isFeatured),
+          isPopular: Boolean(body.isPopular),
+          isRecommended: Boolean(body.isRecommended),
+          isActive: body.isActive === undefined ? true : Boolean(body.isActive),
+        },
+        req.accessToken!,
+      );
 
       res.status(201).json({ product });
     } catch (err) {
-      res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to create product' });
+      const status = err instanceof shopRepo.ShopAdminPermissionError ? err.statusCode : 400;
+      res.status(status).json({ error: err instanceof Error ? err.message : 'Failed to create product' });
     }
   });
 
@@ -391,25 +428,26 @@ export function createShopRouter(): Router {
         patch.images = body.images.map(String).filter((u: string) => isValidImagePath(u));
       }
 
-      const product = await shopRepo.updateProduct(String(req.params.id), patch);
+      const product = await shopRepo.updateProduct(String(req.params.id), patch, req.accessToken!);
       res.json({ product });
     } catch (err) {
-      res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to update product' });
+      const status = err instanceof shopRepo.ShopAdminPermissionError ? err.statusCode : 400;
+      res.status(status).json({ error: err instanceof Error ? err.message : 'Failed to update product' });
     }
   });
 
   router.delete('/admin/products/:id', requireAuth, requireShopAdmin, async (req: AuthRequest, res: Response) => {
     try {
-      await shopRepo.deleteProduct(String(req.params.id));
+      await shopRepo.deleteProduct(String(req.params.id), req.accessToken!);
       res.json({ ok: true });
     } catch (err) {
-      res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to delete product' });
+      const status = err instanceof shopRepo.ShopAdminPermissionError ? err.statusCode : 400;
+      res.status(status).json({ error: err instanceof Error ? err.message : 'Failed to delete product' });
     }
   });
 
-  router.post('/admin/upload-image', requireAuth, requireShopAdmin, (req: AuthRequest, res: Response) => {
+  router.post('/admin/upload-image', requireAuth, requireShopAdmin, async (req: AuthRequest, res: Response) => {
     try {
-      const fileName = String(req.body?.fileName || 'product.jpg').replace(/[^a-zA-Z0-9._-]/g, '');
       const base64 = String(req.body?.base64 || '');
       if (!base64) {
         res.status(400).json({ error: 'Image data is required.' });
@@ -417,21 +455,86 @@ export function createShopRouter(): Router {
       }
       const cleaned = base64.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '');
       const buf = Buffer.from(cleaned, 'base64');
-      if (buf.length > 5 * 1024 * 1024) {
-        res.status(400).json({ error: 'Image must be smaller than 5 MB.' });
+      if (buf.length === 0 || buf.length > 5 * 1024 * 1024) {
+        res.status(400).json({ error: 'Image must be a valid JPG, PNG, or WebP file under 5 MB.' });
         return;
       }
-      const ext = (fileName.split('.').pop() || 'jpg').toLowerCase();
-      if (!['jpg', 'jpeg', 'png', 'webp'].includes(ext)) {
-        res.status(400).json({ error: 'Only JPG, PNG, and WebP images are supported.' });
+      const ext = detectShopImageExtension(buf);
+      if (!ext) {
+        res.status(400).json({ error: 'Unsupported image content. Only authentic JPG, PNG, and WebP images are supported.' });
         return;
       }
-      const storedName = `img-${Date.now()}-${crypto.randomUUID().slice(0, 6)}.${ext}`;
-      const outPath = shopRepo.getShopImageFilePath(storedName);
-      fs.writeFileSync(outPath, buf);
-      res.status(201).json({ url: `/api/shop/images/${storedName}` });
+
+      const sb = getSupabaseClient(req.accessToken);
+      if (!sb || !req.accessToken) {
+        res.status(503).json({ error: 'Authenticated Supabase Storage client is unavailable.' });
+        return;
+      }
+
+      const contentType = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
+      const storedName = `img-${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
+      const storagePath = `catalog/${storedName}`;
+
+      const { error: uploadError } = await sb.storage
+        .from(SHOP_IMAGES_BUCKET)
+        .upload(storagePath, buf, { contentType, upsert: false });
+
+      if (uploadError) {
+        const lower = (uploadError.message || '').toLowerCase();
+        const isRls =
+          lower.includes('row-level security') ||
+          lower.includes('violates') ||
+          lower.includes('403') ||
+          lower.includes('unauthorized');
+        res.status(isRls ? 403 : 502).json({
+          error: isRls
+            ? 'Forbidden: Supabase Storage denied shop image upload. Verify your UUID is in public.shop_admins and Storage RLS SQL is applied.'
+            : uploadError.message || 'Unable to upload product image.',
+        });
+        return;
+      }
+
+      const { data: publicData } = sb.storage.from(SHOP_IMAGES_BUCKET).getPublicUrl(storagePath);
+      const publicUrl = publicData?.publicUrl || '';
+      if (!isSupabasePublicStorageUrl(publicUrl, SHOP_IMAGES_BUCKET)) {
+        res.status(502).json({ error: 'Unable to resolve public shop image URL.' });
+        return;
+      }
+
+      res.status(201).json({ url: publicUrl, path: storagePath, fileName: storedName });
     } catch (err) {
       res.status(400).json({ error: err instanceof Error ? err.message : 'Image upload failed' });
+    }
+  });
+
+  router.delete('/admin/images/:fileName', requireAuth, requireShopAdmin, async (req: AuthRequest, res: Response) => {
+    try {
+      const safeName = String(req.params.fileName || '').trim();
+      if (!/^img-[a-zA-Z0-9_-]+\.(jpg|jpeg|png|webp)$/.test(safeName)) {
+        res.status(400).json({ error: 'Invalid shop image filename.' });
+        return;
+      }
+      const sb = getSupabaseClient(req.accessToken);
+      if (!sb || !req.accessToken) {
+        res.status(503).json({ error: 'Authenticated Supabase Storage client is unavailable.' });
+        return;
+      }
+      const storagePath = `catalog/${safeName}`;
+      const { error } = await sb.storage.from(SHOP_IMAGES_BUCKET).remove([storagePath]);
+      if (error) {
+        const lower = (error.message || '').toLowerCase();
+        const isRls =
+          lower.includes('row-level security') ||
+          lower.includes('403') ||
+          lower.includes('unauthorized');
+        res.status(isRls ? 403 : 502).json({
+          error: isRls ? 'Forbidden: Shop admin permission required.' : error.message,
+        });
+        return;
+      }
+      res.json({ deleted: true, path: storagePath });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Unable to delete shop image' });
     }
   });
 

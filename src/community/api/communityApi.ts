@@ -37,12 +37,24 @@ export const communityApi = {
     return parseJson(res);
   },
 
-  async uploadImage(fileName: string, base64: string): Promise<{ url: string }> {
+  async uploadImage(
+    fileName: string,
+    base64: string,
+  ): Promise<{ url: string; fileName?: string; path?: string }> {
     const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
     const res = await fetch('/api/community/upload-image', {
       method: 'POST',
       headers,
       body: JSON.stringify({ fileName, base64 }),
+    });
+    return parseJson(res);
+  },
+
+  async deleteImage(fileName: string): Promise<{ deleted: boolean }> {
+    const headers = await getAuthHeaders();
+    const res = await fetch(`/api/community/images/${encodeURIComponent(fileName)}`, {
+      method: 'DELETE',
+      headers,
     });
     return parseJson(res);
   },

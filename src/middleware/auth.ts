@@ -5,6 +5,7 @@ export interface SupabaseAuthUser {
   uid: string;
   email: string;
   name: string | null;
+  emailVerified?: boolean;
 }
 
 export interface AuthRequest extends Request {
@@ -50,10 +51,15 @@ export const requireAuth = async (
           ? meta.name.trim()
           : null;
 
+    const normalizedEmail = data.user.email
+      ? data.user.email.trim().toLowerCase()
+      : `${data.user.id}@users.local`;
+
     req.user = {
       uid: data.user.id,
-      email: data.user.email || `${data.user.id}@users.local`,
+      email: normalizedEmail,
       name: displayName,
+      emailVerified: Boolean(data.user.email_confirmed_at),
     };
     req.accessToken = token;
     next();

@@ -1,11 +1,12 @@
 import React from 'react';
-import { Loader2 } from 'lucide-react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { AuthProvider, useAuth } from '@/auth/AuthContext';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { AuthCallbackPage } from '@/auth/AuthCallbackPage';
+import { AuthProvider } from '@/auth/AuthContext';
 import { LoginScreen } from '@/auth/LoginScreen';
 import { ProtectedRoute } from '@/auth/ProtectedRoute';
 import { AshaPortalApp } from '@/asha-portal/AshaPortalApp';
 import { LanguageProvider } from '@/asha-portal/i18n/LanguageContext';
+import { LandingPage } from '@/pages/LandingPage';
 import { PregnancyPortalApp } from '@/pregnancy-portal/PregnancyPortalApp';
 import { InstallGuideModal } from '@/pwa/components/InstallAppButton';
 import { InstallPage } from '@/pwa/InstallPage';
@@ -13,22 +14,33 @@ import { QrPage } from '@/pwa/QrPage';
 import { PwaProvider } from '@/pwa/PwaContext';
 import { UnifiedStoreProvider } from '@/shared/store/UnifiedStoreContext';
 
-const RootRedirect: React.FC = () => {
-  const { session, authLoading } = useAuth();
-  if (authLoading) {
+/**
+ * Renders the public MaatruCare homepage at "/".
+ * If Supabase ever falls back to Site URL "/" with OAuth callback parameters (?code=, ?error=, #access_token=),
+ * transparently forward to /auth/callback preserving query and hash so no OAuth return is dropped.
+ */
+const HomeRoute: React.FC = () => {
+  const location = useLocation();
+  const search = new URLSearchParams(location.search);
+  const rawHash = location.hash.startsWith('#') ? location.hash.slice(1) : location.hash;
+  const hash = new URLSearchParams(rawHash);
+  const hasOAuthReturn = Boolean(
+    search.get('code') ||
+      search.get('error') ||
+      hash.get('access_token') ||
+      hash.get('error'),
+  );
+
+  if (hasOAuthReturn) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[var(--color-bg-canvas)] text-[var(--color-text-secondary)]">
-        <div className="flex items-center gap-2.5 text-sm font-semibold">
-          <Loader2 className="w-5 h-5 animate-spin text-[var(--color-text-brand)]" aria-hidden="true" />
-          <span>Loading MaatruCare...</span>
-        </div>
-      </div>
+      <Navigate
+        to={`/auth/callback${location.search}${location.hash}`}
+        replace
+      />
     );
   }
-  if (!session) {
-    return <Navigate to="/login" replace />;
-  }
-  return <Navigate to={session.role === 'asha' ? '/asha' : '/patient'} replace />;
+
+  return <LandingPage />;
 };
 
 export function App() {
@@ -39,7 +51,11 @@ export function App() {
           <PwaProvider>
             <BrowserRouter>
               <Routes>
-                <Route path="/login" element={<LoginScreen />} />
+                <Route path="/" element={<HomeRoute />} />
+                <Route path="/login" element={<LoginScreen initialMode="signin" />} />
+                <Route path="/signup" element={<LoginScreen initialMode="signup" />} />
+                <Route path="/auth/callback" element={<AuthCallbackPage />} />
+                <Route path="/auth/callback/" element={<AuthCallbackPage />} />
                 <Route path="/qr" element={<QrPage />} />
                 <Route path="/install" element={<InstallPage />} />
                 <Route
@@ -58,7 +74,7 @@ export function App() {
                     </ProtectedRoute>
                   }
                 />
-                <Route path="*" element={<RootRedirect />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
               <InstallGuideModal />
             </BrowserRouter>
