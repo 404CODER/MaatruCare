@@ -97,10 +97,10 @@ export const LoginScreen: React.FC = () => {
             </div>
             <div>
               <span className="text-lg font-bold tracking-tight text-[var(--color-text-primary)] block leading-tight">
-                Maathru Care
+                MaatruCare
               </span>
               <span className="text-xs font-medium text-[var(--color-text-secondary)] block leading-tight">
-                Pregnancy care &amp; ASHA Saathi unified platform
+                Maternal healthcare and support platform
               </span>
             </div>
           </div>
@@ -407,11 +407,11 @@ export const LoginScreen: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2">
             <InstallAppButton variant="compact" />
             <Link
-              to="/install"
+              to="/qr"
               className="min-h-[36px] px-3 py-1.5 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-surface-hover)] text-xs font-semibold text-[var(--color-text-primary)] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
             >
               <QrCode className="w-3.5 h-3.5 text-[var(--color-text-brand)]" aria-hidden="true" />
-              <span>QR Install Page (/install)</span>
+              <span>Mobile QR Access (/qr)</span>
             </Link>
           </div>
         </div>

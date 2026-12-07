@@ -2,8 +2,8 @@ import { Language } from '../types/portal';
 
 export const TRANSLATIONS = {
   en: {
-    brandName: 'ASHA Saathi',
-    platformSubtitle: 'MaatriCare Maternal Portal',
+    brandName: 'MaatruCare',
+    platformSubtitle: 'MaatruCare Maternal Portal',
     // Navigation
     navHome: 'Home',
     navDashboard: 'Priority Caseload',
@@ -40,7 +40,7 @@ export const TRANSLATIONS = {
     accessPinLabel: 'Access PIN',
     demoPinHint: 'Demo PIN: 1234',
     unlockSessionLabel: 'Unlock authorized full-name & mental wellness access for this session',
-    signInBtn: 'Sign In to ASHA Saathi',
+    signInBtn: 'Sign In to MaatruCare',
 
     // Landing Page (ASHA Home)
     homeTitle: 'Home',
@@ -319,15 +319,15 @@ export const TRANSLATIONS = {
     syncQueuedBtn: 'Sync Queued',
     retrySync: 'Retry Sync',
     discardDraft: 'Discard Draft',
-    integrationBridgeTitle: 'MaatriCare Integration Architecture',
+    integrationBridgeTitle: 'MaatruCare Integration Architecture',
     cancel: 'Cancel',
     save: 'Save',
     close: 'Close',
     dismiss: 'Dismiss',
   },
   kn: {
-    brandName: 'ಆಶಾ ಸಾಥಿ',
-    platformSubtitle: 'ಮಾತೃಕೇರ್ ತಾಯಂದಿರ ಆರೋಗ್ಯ ಪೋರ್ಟಲ್',
+    brandName: 'MaatruCare',
+    platformSubtitle: 'MaatruCare ತಾಯಂದಿರ ಆರೋಗ್ಯ ಪೋರ್ಟಲ್',
     // Navigation
     navHome: 'ಮುಖಪುಟ',
     navDashboard: 'ಆದ್ಯತೆಯ ಪಟ್ಟಿ',
@@ -364,7 +364,7 @@ export const TRANSLATIONS = {
     accessPinLabel: 'ಪ್ರವೇಶ ಪಿನ್',
     demoPinHint: 'ಡೆಮೋ ಪಿನ್: 1234',
     unlockSessionLabel: 'ಈ ಅವಧಿಗೆ ಪೂರ್ಣ ಹೆಸರು ಮತ್ತು ಮಾನಸಿಕ ಆರೋಗ್ಯ ವಿವರಗಳನ್ನು ತೆರೆಯಿರಿ',
-    signInBtn: 'ಆಶಾ ಸಾಥಿಗೆ ಪ್ರವೇಶಿಸಿ',
+    signInBtn: 'MaatruCare ಗೆ ಪ್ರವೇಶಿಸಿ',
 
     // Landing Page (ASHA Home)
     homeTitle: 'ಮುಖಪುಟ',
@@ -643,7 +643,7 @@ export const TRANSLATIONS = {
     syncQueuedBtn: 'ಬಾಕಿ ಸಿಂಕ್ ಮಾಡಿ',
     retrySync: 'ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ',
     discardDraft: 'ಡ್ರಾಫ್ಟ್ ಅಳಿಸಿ',
-    integrationBridgeTitle: 'ಮಾತೃಕೇರ್ ಏಕೀಕರಣ ವಿನ್ಯಾಸ',
+    integrationBridgeTitle: 'MaatruCare ಏಕೀಕರಣ ವಿನ್ಯಾಸ',
     cancel: 'ರದ್ದು',
     save: 'ಉಳಿಸಿ',
     close: 'ಮುಚ್ಚಿ',

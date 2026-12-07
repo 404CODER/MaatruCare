@@ -88,14 +88,14 @@ export function HomeDashboard({
 
   const slides: HeroSlide[] = [
     {
-      id: "maathru-welcome",
-      eyebrow: "Maathru Care",
+      id: "maatrucare-welcome",
+      eyebrow: "MaatruCare",
       title: `${UI_COPY.greeting[language]}, ${firstName}`,
       subtitle:
         language === "hi"
-          ? "मातृ केयर में आपका स्वागत है। अपनी दैनिक जाँच, पोषण, शिशु विकास और आशा दीदी के साथ देखभाल एक ही शांत स्थान पर देखें।"
+          ? "MaatruCare में आपका स्वागत है। अपनी दैनिक जाँच, पोषण, शिशु विकास और आशा दीदी के साथ देखभाल एक ही शांत स्थान पर देखें।"
           : language === "kn"
-            ? "ಮಾತೃ ಕೇರ್‌ಗೆ ಸ್ವಾಗತ. ನಿಮ್ಮ ದೈನಂದಿನ ಪರಿಶೀಲನೆ, ಪೋಷಣೆ, ಮಗುವಿನ ಬೆಳವಣಿಗೆ ಮತ್ತು ಆಶಾ ಆರೈಕೆಯನ್ನು ಒಂದೇ ಸ್ಥಳದಲ್ಲಿ ನೋಡಿ."
+            ? "MaatruCare ಗೆ ಸ್ವಾಗತ. ನಿಮ್ಮ ದೈನಂದಿನ ಪರಿಶೀಲನೆ, ಪೋಷಣೆ, ಮಗುವಿನ ಬೆಳವಣಿಗೆ ಮತ್ತು ಆಶಾ ಆರೈಕೆಯನ್ನು ಒಂದೇ ಸ್ಥಳದಲ್ಲಿ ನೋಡಿ."
             : "Every gentle milestone tracked in one calm place—daily mood and nutrition check-ins, 3D baby growth, guided yoga, and connected ASHA support.",
       ctaLabel: UI_COPY.dailyCheckInCta[language],
       secondaryLabel: "Baby tracker",
@@ -107,7 +107,7 @@ export function HomeDashboard({
     },
     {
       id: "baby-growth",
-      eyebrow: "Maathru Care · 3D Fetal Tracker",
+      eyebrow: "MaatruCare · 3D Fetal Tracker",
       title:
         language === "hi"
           ? `सप्ताह ${woman.pregnancyWeek}: शिशु का विकास देखें`
@@ -130,7 +130,7 @@ export function HomeDashboard({
     },
     {
       id: "stage-nutrition",
-      eyebrow: "Maathru Care · Stage Nutrition",
+      eyebrow: "MaatruCare · Stage Nutrition",
       title:
         language === "hi"
           ? `${stageText} के लिए संतुलित पोषण`
@@ -225,9 +225,9 @@ export function HomeDashboard({
 
   return (
     <div className="space-y-6 mhc-fade-up">
-      {/* 1. Homepage Hero Carousel (Slide 1 features Maathru Care & attached maternal portrait) */}
+      {/* 1. Homepage Hero Carousel (Slide 1 features MaatruCare & attached maternal portrait) */}
       <section
-        aria-label="Maathru Care Featured Highlights"
+        aria-label="MaatruCare Featured Highlights"
         className="rounded-[var(--radius-xl)] overflow-hidden border border-[var(--color-berry-200)] bg-gradient-to-br from-[var(--color-berry-50)] via-[var(--color-bg-surface)] to-[var(--color-lime-50)] shadow-[var(--shadow-sm)]"
       >
         <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
@@ -352,7 +352,7 @@ export function HomeDashboard({
                   aria-hidden="true"
                 />
                 <span className="text-base font-bold text-[var(--color-text-primary)]">
-                  Maathru Care
+                  MaatruCare
                 </span>
                 <span className="text-xs text-[var(--color-text-secondary)] max-w-xs">
                   {currentSlide.imageAlt}
@@ -386,7 +386,7 @@ export function HomeDashboard({
         <div className="bg-[var(--color-bg-surface)] border border-[var(--color-border-subtle)] rounded-[var(--radius-lg)] shadow-[var(--shadow-sm)] p-3 sm:p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-[var(--color-border-subtle)]">
             <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-[var(--color-text-primary)]">
-              <h2 id="home-navigator-heading">Maathru Care Navigator</h2>
+              <h2 id="home-navigator-heading">MaatruCare Navigator</h2>
               <span aria-hidden="true" className="text-[var(--color-neutral-400)]">
                 ·
               </span>

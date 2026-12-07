@@ -24,7 +24,7 @@ function formatSyncTimestamp(iso: string | null): string {
 
 export const OfflineSyncStatusCard: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
   const { state, isOnline, retryCloudSync, syncOfflineQueue } = useUnifiedStore();
-  const { isOfflineReady, needsRefresh, updateApp } = usePwa();
+  const { swStatus, swError, needsRefresh, updateApp } = usePwa();
   const [syncing, setSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
 
@@ -191,9 +191,17 @@ export const OfflineSyncStatusCard: React.FC<{ compact?: boolean }> = ({ compact
 
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div className="text-xs text-[var(--color-text-secondary)]">
-          {isOfflineReady
-            ? 'App shell assets are cached for fast standalone launch.'
-            : 'App shell caches automatically once Service Worker activates.'}
+          {swStatus === 'offline-ready'
+            ? 'Service worker active: static app shell assets are cached for offline & standalone launch.'
+            : swStatus === 'update-available'
+              ? 'A newer version of MaatruCare is ready to activate.'
+              : swStatus === 'registered'
+                ? 'Service worker registered and managing static assets.'
+                : swStatus === 'unsupported'
+                  ? 'This browser does not support service workers; local IndexedDB drafts remain active.'
+                  : swStatus === 'error'
+                    ? `Service worker unavailable (${swError || 'check HTTPS connection'}).`
+                    : 'Registering service worker...'}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

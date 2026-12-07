@@ -40,7 +40,7 @@ export function StressWellnessView() {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-text-brand)]">
-              ManoMaatru Wellness &amp; Physio Studio · {patient.name}
+              MaatruCare Wellness &amp; Physio Studio · {patient.name}
             </p>
             <h1 className="text-2xl sm:text-3xl font-display font-bold text-[var(--color-text-brand)] mt-1">
               Prenatal Yoga, Pelvic Care &amp; Stress Relief

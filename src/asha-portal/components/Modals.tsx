@@ -198,7 +198,7 @@ export const RegisterPatientModal: React.FC<RegisterPatientModalProps> = ({
             </h2>
             <p className="text-xs text-[var(--color-text-tertiary)] mt-0.5">
               {isOnline
-                ? 'Online mode: saves immediately to MaatriCare roster.'
+                ? 'Online mode: saves immediately to MaatruCare roster.'
                 : 'Offline mode: saves locally as a queued registration draft until connectivity returns.'}
             </p>
           </div>

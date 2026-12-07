@@ -9,6 +9,7 @@ import { LanguageProvider } from '@/asha-portal/i18n/LanguageContext';
 import { PregnancyPortalApp } from '@/pregnancy-portal/PregnancyPortalApp';
 import { InstallGuideModal } from '@/pwa/components/InstallAppButton';
 import { InstallPage } from '@/pwa/InstallPage';
+import { QrPage } from '@/pwa/QrPage';
 import { PwaProvider } from '@/pwa/PwaContext';
 import { UnifiedStoreProvider } from '@/shared/store/UnifiedStoreContext';
 
@@ -19,7 +20,7 @@ const RootRedirect: React.FC = () => {
       <div className="min-h-screen flex items-center justify-center bg-[var(--color-bg-canvas)] text-[var(--color-text-secondary)]">
         <div className="flex items-center gap-2.5 text-sm font-semibold">
           <Loader2 className="w-5 h-5 animate-spin text-[var(--color-text-brand)]" aria-hidden="true" />
-          <span>Loading your account...</span>
+          <span>Loading MaatruCare...</span>
         </div>
       </div>
     );
@@ -39,6 +40,7 @@ export function App() {
             <BrowserRouter>
               <Routes>
                 <Route path="/login" element={<LoginScreen />} />
+                <Route path="/qr" element={<QrPage />} />
                 <Route path="/install" element={<InstallPage />} />
                 <Route
                   path="/patient/*"

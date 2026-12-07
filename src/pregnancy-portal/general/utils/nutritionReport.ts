@@ -596,7 +596,7 @@ export async function generateNutritionPdfReport(params: {
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(16);
-  doc.text("Maternal Health Connect - Nutrition Report", margin + 6, 24);
+  doc.text("MaatruCare - Nutrition Report", margin + 6, 24);
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10);

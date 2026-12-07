@@ -52,7 +52,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `asha_saathi_report_${startDate}_${endDate}.csv`;
+      link.download = `maatrucare_asha_report_${startDate}_${endDate}.csv`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);

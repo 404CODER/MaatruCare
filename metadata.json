@@ -1,6 +1,6 @@
 {
-  "name": "Remix Remix Remix Remix Remix hackbites-4.0",
-  "description": "Imported from GitHub",
+  "name": "MaatruCare",
+  "description": "Maternal healthcare and support platform.",
   "requestFramePermissions": [
     "camera",
     "microphone"

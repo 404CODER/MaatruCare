@@ -987,7 +987,7 @@ export const UnifiedStoreProvider: React.FC<{ children: React.ReactNode }> = ({
         followUpPriority: 'routine',
         obstetricRisk: 'low',
         riskLevel: 'low',
-        obstetricNotes: 'Registered via Maternal Health Connect patient sign-in.',
+        obstetricNotes: 'Registered via MaatruCare patient sign-in.',
         adminStatus: 'on_track',
         allergies: [],
         dietaryRestrictions: [],

@@ -76,9 +76,9 @@ export const EPDS_SIMPLE_QUESTIONS: EpdsQuestionCopy[] = [
 
 export const UI_COPY = {
   brand: {
-    en: "Maathru Care",
-    hi: "मातृ केयर",
-    kn: "ಮಾತೃ ಕೇರ್",
+    en: "MaatruCare",
+    hi: "MaatruCare",
+    kn: "MaatruCare",
   },
   nav: {
     home: { en: "Home", hi: "होम", kn: "ಮನೆ" },

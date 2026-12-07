@@ -1620,7 +1620,7 @@ app.post('/api/posture/analyze', requireAuth, async (req: AuthRequest, res: Resp
     const formatAngle = (v: unknown) =>
       typeof v === 'number' ? `${v} degrees (camera estimate)` : 'Not reliably visible in frame';
 
-    const promptText = `You are a board-certified women's health & pelvic floor physiotherapist reviewing a maternal posture snapshot for Maternal Health Connect.
+    const promptText = `You are a board-certified women's health & pelvic floor physiotherapist reviewing a maternal posture snapshot for MaatruCare.
 
 Patient Stage: ${stage || 'Trimester 2'}
 Selected Routine: ${routineName || 'Cat-Cow Pelvic Tilt'} (${routineTarget || 'Lumbar & pelvic mobility'})
@@ -1808,7 +1808,7 @@ app.post('/api/chat', requireAuth, async (req: AuthRequest, res: Response) => {
       languageCode === 'hi' ? 'Hindi' : languageCode === 'kn' ? 'Kannada' : 'English';
 
     const contextLines = [
-      `App: Maathru Care (maternal health & ASHA care platform).`,
+      `App: MaatruCare (maternal healthcare and support platform).`,
       `User role: ${userRole === 'asha' ? 'ASHA community health worker' : 'Expectant or postpartum mother'}.`,
       motherName ? `User first/display name: ${motherName}.` : '',
       stage ? `Current maternal stage: ${stage}.` : '',
@@ -1818,7 +1818,7 @@ app.post('/api/chat', requireAuth, async (req: AuthRequest, res: Response) => {
       .filter(Boolean)
       .join('\n');
 
-    const systemInstruction = `You are Maathru Care Companion, a warm, empathetic, practical maternal wellness and pregnancy support assistant.
+    const systemInstruction = `You are MaatruCare Companion, a warm, empathetic, practical maternal wellness and pregnancy support assistant.
 
 Context:
 ${contextLines}
@@ -1857,7 +1857,7 @@ Core behavior:
     console.error('Failed in /api/chat:', error);
     const formatted = formatGeminiError(
       error,
-      'Unable to reach Maathru Care Companion right now. Please try again shortly.',
+      'Unable to reach MaatruCare Companion right now. Please try again shortly.',
     );
     res.status(formatted.status).json({ error: formatted.message });
   }
@@ -1915,14 +1915,26 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distDir));
+    app.use(
+      express.static(distDir, {
+        setHeaders: (res, filePath) => {
+          if (filePath.endsWith('sw.js')) {
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+            res.setHeader('Service-Worker-Allowed', '/');
+          } else if (filePath.endsWith('manifest.webmanifest')) {
+            res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+            res.setHeader('Cache-Control', 'no-cache');
+          }
+        },
+      }),
+    );
     app.use((_req: Request, res: Response) => {
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }
 
   app.listen(PORT, HOST, () => {
-    console.log(`Maternal Health Connect server listening on http://${HOST}:${PORT}`);
+    console.log(`MaatruCare server listening on http://${HOST}:${PORT}`);
     logSupabaseStartupDiagnostics();
     void flushLocalFallbackToSupabase().catch(() => undefined);
   });

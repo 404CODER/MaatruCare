@@ -164,7 +164,7 @@ export const ShoppingHomePage: React.FC = () => {
           <div className="lg:col-span-7 p-6 sm:p-8 lg:p-10 space-y-5">
             <div className="space-y-2.5">
               <p className="text-xs font-extrabold uppercase tracking-wider text-[var(--color-text-brand)]">
-                Maathru Care · Pregnancy &amp; Newborn Discovery
+                MaatruCare · Pregnancy &amp; Newborn Discovery
               </p>
               <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[var(--color-text-primary)] leading-tight">
                 Shop for You &amp; Your Little One

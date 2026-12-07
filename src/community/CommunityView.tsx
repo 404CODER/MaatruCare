@@ -300,7 +300,7 @@ export const CommunityView: React.FC = () => {
       if (navigator.share) {
         await navigator.share({
           title: post.title,
-          text: `${post.title} — Maathru Care Pregnancy Community`,
+          text: `${post.title} — MaatruCare Pregnancy Community`,
           url: shareUrl,
         });
         return;

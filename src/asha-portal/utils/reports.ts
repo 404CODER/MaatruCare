@@ -163,7 +163,7 @@ export function buildSafeReportCsv(
   filters: ReportFilterOptions
 ): string {
   const lines: string[] = [
-    'MaatriCare ASHA Saathi - Aggregate Fieldwork Summary (Non-PII)',
+    'MaatruCare ASHA Portal - Aggregate Fieldwork Summary (Non-PII)',
     `Date Range,${filters.startDate || 'All'},to,${filters.endDate || 'All'}`,
     `Village Scope,${filters.villageCluster === 'all' ? 'All Assigned Villages' : filters.villageCluster}`,
     '',

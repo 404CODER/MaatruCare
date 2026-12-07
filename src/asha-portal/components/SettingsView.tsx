@@ -263,10 +263,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div className="space-y-1">
               <h3 className="text-base font-semibold text-[var(--color-text-brand)] flex items-center gap-2">
                 <Smartphone className="w-4 h-4 text-[var(--color-text-brand)]" aria-hidden="true" />
-                <span>Install MaatruCare App</span>
+                <span>Access MaatruCare on Your Mobile</span>
               </h3>
               <p className="text-xs sm:text-sm text-[var(--color-text-secondary)]">
-                Add MaatruCare to your phone&apos;s Home Screen in Brave or Chrome, and share the /install QR code with mothers.
+                Add MaatruCare to your phone&apos;s home screen in Chrome, Brave, or Safari, and share the /qr page with mothers.
               </p>
             </div>
             <InstallAppButton variant="secondary" showQrLink />

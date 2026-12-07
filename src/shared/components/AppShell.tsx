@@ -149,11 +149,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children, ashaControls }) =>
               </div>
               <div>
                 <span className="text-base sm:text-lg font-bold tracking-tight text-[var(--color-text-primary)] block leading-tight whitespace-nowrap">
-                  Maathru Care
+                  MaatruCare
                 </span>
                 <span className="text-xs font-medium text-[var(--color-text-secondary)] flex items-center gap-1 leading-tight whitespace-nowrap">
                   {isAsha ? (
-                    <span>ASHA Saathi</span>
+                    <span>ASHA portal</span>
                   ) : (
                     <>
                       <Baby className="w-3.5 h-3.5 text-[var(--color-text-brand)]" aria-hidden="true" />
@@ -317,6 +317,13 @@ export const AppShell: React.FC<AppShellProps> = ({ children, ashaControls }) =>
               </>
             )}
 
+            <InstallAppButton
+              variant="compact"
+              label="Install app"
+              hideWhenInstalled
+              onlyWhenPromptAvailable
+            />
+
             <button
               type="button"
               onClick={() => void handleSwitchPortal()}
@@ -359,13 +366,13 @@ export const AppShell: React.FC<AppShellProps> = ({ children, ashaControls }) =>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <InstallAppButton variant="compact" />
+              <InstallAppButton variant="compact" hideWhenInstalled />
               <Link
-                to="/install"
+                to="/qr"
                 className="min-h-[36px] px-3 py-1.5 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-surface-hover)] text-xs font-semibold text-[var(--color-text-primary)] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
               >
                 <QrCode className="w-3.5 h-3.5 text-[var(--color-text-brand)]" aria-hidden="true" />
-                <span>QR Install Page</span>
+                <span>Mobile QR &amp; Install</span>
               </Link>
             </div>
           </div>
@@ -373,6 +380,18 @@ export const AppShell: React.FC<AppShellProps> = ({ children, ashaControls }) =>
           <OfflineSyncStatusCard compact />
         </div>
       </footer>
+
+      {/* Non-intrusive offline connectivity notice (hidden while online) */}
+      {!isOnline && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-20 md:bottom-5 left-4 z-40 inline-flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--color-status-warning-border)] bg-[var(--color-status-warning-bg)] px-3.5 py-2 text-xs font-semibold text-[var(--color-status-warning-text)] shadow-[var(--shadow-md)]"
+        >
+          <WifiOff className="w-3.5 h-3.5 text-[var(--color-status-warning-icon)] shrink-0" aria-hidden="true" />
+          <span>Offline mode &mdash; cached resources &amp; local drafts active</span>
+        </div>
+      )}
 
       {/* Persistent Bottom-Right Pregnancy Care Chatbot */}
       <PregnancyChatbot />

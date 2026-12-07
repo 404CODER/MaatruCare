@@ -58,7 +58,7 @@ const UI_TEXT: Record<
 > = {
   en: {
     launcher: 'Care Chat',
-    title: 'Maathru Care Companion',
+    title: 'MaatruCare Companion',
     subtitle: 'Daily check-in & pregnancy tips',
     closeAria: 'Close care chat',
     resetAria: 'Start new conversation',
@@ -71,7 +71,7 @@ const UI_TEXT: Record<
   },
   hi: {
     launcher: 'केयर चैट',
-    title: 'मातृ केयर साथी',
+    title: 'MaatruCare साथी',
     subtitle: 'दैनिक हालचाल और गर्भावस्था सुझाव',
     closeAria: 'केयर चैट बंद करें',
     resetAria: 'नई बातचीत शुरू करें',
@@ -84,7 +84,7 @@ const UI_TEXT: Record<
   },
   kn: {
     launcher: 'ಕೇರ್ ಚಾಟ್',
-    title: 'ಮಾತೃ ಕೇರ್ ಸಂಗಾತಿ',
+    title: 'MaatruCare ಸಂಗಾತಿ',
     subtitle: 'ದಿನದ ಯೋಗಕ್ಷೇಮ ಮತ್ತು ಗರ್ಭಧಾರಣೆ ಸಲಹೆಗಳು',
     closeAria: 'ಕೇರ್ ಚಾಟ್ ಮುಚ್ಚಿ',
     resetAria: 'ಹೊಸ ಸಂಭಾಷಣೆ ಪ್ರಾರಂಭಿಸಿ',
@@ -268,7 +268,7 @@ export const PregnancyChatbot: React.FC = () => {
 
         if (!res.ok || !payload.reply) {
           throw new Error(
-            payload.error || 'Unable to reach Maathru Care Companion right now.',
+            payload.error || 'Unable to reach MaatruCare Companion right now.',
           );
         }
 
@@ -282,7 +282,7 @@ export const PregnancyChatbot: React.FC = () => {
         const msg =
           err instanceof Error
             ? err.message
-            : 'Unable to reach Maathru Care Companion right now.';
+            : 'Unable to reach MaatruCare Companion right now.';
         setErrorMessage(msg);
         setLastFailedPrompt(trimmed);
       } finally {

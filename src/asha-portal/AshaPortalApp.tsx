@@ -327,7 +327,7 @@ export const AshaPortalApp: React.FC = () => {
         {/* Collapsible ASHA Field Sidebar (§10.8: 264px / 72px, #FFFFFF surface, berry-100 active) */}
         <aside
           data-testid="app-sidebar"
-          aria-label="ASHA Saathi Sidebar"
+          aria-label="MaatruCare ASHA Sidebar"
           className={`fixed lg:sticky top-14 md:top-16 left-0 z-40 lg:z-20 h-[calc(100vh-3.5rem)] md:h-[calc(100vh-4rem)] bg-[var(--color-bg-surface)] border-r border-[var(--color-border-subtle)] flex flex-col transition-all duration-200 shrink-0 ${
             mobileDrawerOpen ? 'translate-x-0 w-[296px] shadow-[var(--shadow-xl)]' : '-translate-x-full w-[296px]'
           } lg:translate-x-0 ${collapsed ? 'lg:w-[72px]' : 'lg:w-[264px]'}`}
@@ -343,7 +343,7 @@ export const AshaPortalApp: React.FC = () => {
 
             {collapsed && (
               <div className="hidden lg:flex w-full justify-center">
-                <span className="text-xs font-bold text-[var(--color-text-brand)]">AS</span>
+                <span className="text-xs font-bold text-[var(--color-text-brand)]">MC</span>
               </div>
             )}
 
