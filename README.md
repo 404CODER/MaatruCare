@@ -1,4 +1,4 @@
-# 🌸 MaatriCare
+# 🌸 MaatruCare
 ### Digital Pregnancy Monitoring & Maternal Healthcare Support System
 
 **An intelligent maternal healthcare platform designed to empower ASHA workers and improve pregnancy care coordination.**
@@ -13,7 +13,7 @@
 
 ## 📌 1. About the Project
 
-MaatriCare is a digital maternal healthcare initiative designed to improve pregnancy monitoring, patient management, and coordination between pregnant women and frontline healthcare workers.
+MaatruCare is a digital maternal healthcare initiative designed to improve pregnancy monitoring, patient management, and coordination between pregnant women and frontline healthcare workers.
 
 This repository focuses on the **ASHA Worker Module**, which provides a centralized platform for ASHA workers to manage pregnant women, monitor health updates, prioritize patients, schedule home visits, and coordinate follow-ups.
 
@@ -37,13 +37,13 @@ ASHA workers are essential to India's maternal healthcare ecosystem. However, ma
 - Limited visibility into patient health updates.
 - Challenges coordinating referrals and maternal support.
 
-**MaatriCare aims to address these challenges through a centralized digital platform for maternal healthcare management.**
+**MaatruCare aims to address these challenges through a centralized digital platform for maternal healthcare management.**
 
 ---
 
 ## 💡 3. Proposed Solution
 
-MaatriCare introduces a role-based maternal healthcare platform with two independently developed modules:
+MaatruCare introduces a role-based maternal healthcare platform with two independently developed modules:
 
 | Module | Primary Responsibility |
 |---|---|
@@ -60,7 +60,7 @@ The system follows a modular architecture where the ASHA Worker Module and Women
 
 ```mermaid
 flowchart TB
-    A["🌸 MAATRICARE PLATFORM"]
+    A["🌸 MAATRUCARE PLATFORM"]
 
     A --> B["Women's Healthcare Module"]
     A --> C["ASHA Worker Module"]
@@ -108,7 +108,7 @@ The following flowchart illustrates the intended workflow of the ASHA Worker Mod
 
 ```mermaid
 flowchart TD
-    A([Start]) --> B["ASHA Worker Opens MaatriCare"]
+    A([Start]) --> B["ASHA Worker Opens MaatruCare"]
     B --> C["Login / Authentication"]
     C --> D{"Credentials Valid?"}
 
@@ -191,7 +191,7 @@ flowchart TD
 
 ## 🔗 7. Patient Data Flow
 
-One of the main objectives of MaatriCare is to connect information provided by pregnant women with the ASHA worker's monitoring activities.
+One of the main objectives of maatruCare is to connect information provided by pregnant women with the ASHA worker's monitoring activities.
 
 ```mermaid
 sequenceDiagram
@@ -273,7 +273,7 @@ The following section will be updated to reflect the technologies actually used 
 The following is a proposed structure. Update it to match the actual repository.
 
 ```text
-MaatriCare/
+MaatruCare/
 │
 ├── frontend/
 │   ├── components/
@@ -323,7 +323,7 @@ git clone YOUR_REPOSITORY_URL
 ### Navigate to the Project
 
 ```bash
-cd MaatriCare
+cd maatruCare
 ```
 
 ### Install Dependencies
@@ -353,7 +353,7 @@ Start the frontend and backend using the development commands configured in the 
 
 ## 🔐 13. Privacy & Security
 
-MaatriCare aims to follow responsible healthcare data management practices.
+maatruCare aims to follow responsible healthcare data management practices.
 
 - Role-based authentication and authorization.
 - Secure handling of patient information.
@@ -367,7 +367,7 @@ MaatriCare aims to follow responsible healthcare data management practices.
 
 | Field | Details |
 |---|---|
-| Project Name | MaatriCare |
+| Project Name | maatruCare |
 | Domain | Healthcare |
 | Project Category | Digital Maternal Healthcare |
 | Development Module | ASHA Worker Module |
@@ -380,12 +380,12 @@ MaatriCare aims to follow responsible healthcare data management practices.
 
 **"Empowering ASHA Workers. Connecting Maternal Care. Supporting Healthier Pregnancies."**
 
-MaatriCare aims to bridge the gap between maternal healthcare needs and frontline healthcare support through accessible digital technology.
+maatruCare aims to bridge the gap between maternal healthcare needs and frontline healthcare support through accessible digital technology.
 
 ---
 
 <p align="center">
 
-  **MAATRICARE – A Step Towards Connected Maternal Healthcare.**
+  **maatruCARE – A Step Towards Connected Maternal Healthcare.**
 
 </p>
