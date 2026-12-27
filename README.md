@@ -1,640 +1,173 @@
-# 🌸 MaatruCare
-### Connected Maternal Healthcare & Pregnancy Support Platform
+# 🛡️ CYBERSHIELD
+### The Human Firewall Against Digital Threats.
 
 <p align="center">
-  <strong>Connected Care for Every Mother.</strong>
+  <img src="https://img.shields.io/badge/CYBERSHIELD-CYBER%20SECURITY-071A2C?style=for-the-badge&labelColor=020B16" />
+  <img src="https://img.shields.io/badge/PREVENTION-PROTECTION-A6F7E8?style=for-the-badge&labelColor=087F78" />
+  <img src="https://img.shields.io/badge/AI%20POWERED-GEMINI-9B8CFF?style=for-the-badge&labelColor=28204F" />
+  <img src="https://img.shields.io/badge/PLATFORM-WEB%20APPLICATION-42BDE8?style=for-the-badge&labelColor=123B58" />
+</p>
+
+<p align="center">
+  <strong>Recognise. Analyse. Defend.</strong>
   <br/>
-  An integrated digital healthcare platform connecting expecting mothers, families, ASHA workers and healthcare professionals.
+  Making cybersecurity awareness accessible, practical and intelligent.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Project-MaatruCare-96305A?style=for-the-badge" />
-  <img src="https://img.shields.io/badge/Domain-Healthcare-EA789A?style=for-the-badge" />
-  <img src="https://img.shields.io/badge/Platform-Web%20%7C%20PWA-527A9A?style=for-the-badge" />
-  <img src="https://img.shields.io/badge/Status-Active%20Development-299764?style=for-the-badge" />
+  <a href="https://mycybershield.ai.studio/">
+    <img src="https://img.shields.io/badge/🌐_EXPLORE_CYBERSHIELD-LIVE_DEMO-00BFA6?style=for-the-badge" />
+  </a>
 </p>
+
+---
+
+## ◈ THE MISSION
+
+**The internet should empower people, not expose them to threats.**
+
+Every day, people interact with unknown links, suspicious messages, unfamiliar applications and digital services. A single careless click or an uninformed decision can expose personal information, financial accounts and digital identities.
+
+CyberShield is built around a simple idea:
+
+> Cybersecurity should not be limited to experts. Everyone should have the knowledge and tools to protect themselves.
+
+CyberShield is a unified cybersecurity awareness and assistance platform that brings together threat analysis, practical security tools, interactive learning and incident-reporting guidance.
+
+### The CyberShield Philosophy
+
+<details>
+<summary><strong>01 — PREVENTION</strong> | Learn before becoming a target.</summary>
+
+Understand phishing, digital arrest scams, malicious applications and social engineering techniques before they cause harm.
+</details>
+
+<details>
+<summary><strong>02 — PROTECTION</strong> | Examine before you trust.</summary>
+
+Use available security checks and AI-assisted analysis to investigate suspicious messages, URLs, websites, QR codes and application permissions.
+</details>
+
+<details>
+<summary><strong>03 — AWARENESS</strong> | Knowledge is your first line of defence.</summary>
+
+Learn through interactive simulations, cybersecurity challenges, quizzes and practical safety guidance.
+</details>
+
+---
+
+## ◈ THE THREAT LANDSCAPE
+
+### The problem is growing. Awareness must grow with it.
+
+| Year | Registered cybercrime cases in India |
+|---|---:|
+| 2022 | 65,893 |
+| 2023 | 86,420 |
+| 2024 | 1,01,928 |
 
 <p align="center">
-  <strong>HackBites 4.0 | Healthcare Innovation</strong>
+  <img src="https://img.shields.io/badge/17.9%25-INCREASE_IN_2024-FF6B6B?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/21,993-KARNATAKA_CASES_2024-FF9D57?style=for-the-badge" />
 </p>
 
----
+**The financial impact is equally concerning.** More than 65.89 lakh financial cyber-fraud complaints, involving more than ₹55,050 crore, were reported through NCRP/CFCFRMS during 2021–2025.
 
-## 📌 1. About MaatruCare
-
-MaatruCare is an integrated maternal healthcare platform designed to support women throughout pregnancy and the postpartum journey while improving coordination between families, ASHA workers and healthcare professionals.
-
-Instead of keeping maternal health information scattered across different records and communication channels, MaatruCare brings essential healthcare support into one digital ecosystem.
-
-The platform combines pregnancy monitoring, nutrition guidance, mental wellness support, ultrasound report management, appointment coordination, emergency assistance and community support with a dedicated ASHA worker portal.
-
-Our goal is to make maternal healthcare information more accessible, organized and connected.
-
-### 🎯 Our Vision
-
-To create a connected maternal healthcare ecosystem where mothers receive continuous support and frontline healthcare workers can coordinate monitoring, follow-ups and referrals more efficiently.
+*Sources: NCRB Crime in India 2024 and Ministry of Home Affairs / I4C reporting. Registered cybercrime cases and financial-fraud complaints are separate measures.*
 
 ---
 
-## 🚨 2. Problem Statement
+## ◈ INSIDE THE CYBERSHIELD ECOSYSTEM
 
-Maternal healthcare involves several interconnected aspects, including physical health, nutrition, mental well-being, pregnancy monitoring and timely medical follow-ups.
+One platform. Multiple layers of digital defence.
 
-However, women and frontline healthcare workers may face challenges such as:
-
-- Fragmented pregnancy-related health information.
-- Difficulty maintaining consistent health updates.
-- Limited visibility into pregnancy milestones and ultrasound records.
-- Missed appointments and delayed follow-ups.
-- Challenges coordinating between mothers, ASHA workers and healthcare professionals.
-- Limited access to organized nutrition and wellness guidance.
-- Difficulty communicating during emergencies.
-- Lack of a unified digital workflow for maternal care coordination.
-
-**MaatruCare addresses these challenges through a unified, role-based maternal healthcare platform.**
-
----
-
-## 💡 3. Proposed Solution
-
-MaatruCare provides two connected user experiences:
-
-| Module | Purpose |
+| Security Layer | What CyberShield Provides |
 |---|---|
-| Women's Healthcare Portal | Pregnancy tracking, health updates, nutrition, wellness and maternal support |
-| ASHA Saathi Portal | Beneficiary management, monitoring, visit planning, referrals and follow-ups |
-
-Both portals are designed to support a connected maternal healthcare workflow through shared authentication and backend services.
-
-### How MaatruCare Works
-
-1. A woman creates an account and accesses the Pregnancy Portal.
-2. She can maintain pregnancy-related information and use available health and wellness features.
-3. Ultrasound reports, appointments and other relevant information can be managed through the platform.
-4. ASHA workers use their dedicated portal to organize beneficiary information and follow-up activities.
-5. Emergency assistance and trusted-contact workflows provide additional support when needed.
+| <img src="https://img.shields.io/badge/01-PHISHING-FF6B6B?style=flat-square" /> | Phishing awareness and suspicious-message analysis |
+| <img src="https://img.shields.io/badge/02-DIGITAL_ARREST-FF9D57?style=flat-square" /> | Scam education and interactive scenarios |
+| <img src="https://img.shields.io/badge/03-APP_SECURITY-9B8CFF?style=flat-square" /> | Mobile application permission-risk assessment |
+| <img src="https://img.shields.io/badge/04-URL_INSPECTION-35C7D0?style=flat-square" /> | Suspicious URL and website inspection |
+| <img src="https://img.shields.io/badge/05-QR_SECURITY-35C7D0?style=flat-square" /> | QR-code decoding and destination assessment |
+| <img src="https://img.shields.io/badge/06-AI_ANALYSIS-9B8CFF?style=flat-square" /> | Gemini-assisted threat explanations |
+| <img src="https://img.shields.io/badge/07-INCIDENT_SUPPORT-FF6B6B?style=flat-square" /> | Incident guidance and evidence organization |
+| <img src="https://img.shields.io/badge/08-LEARNING-00BFA6?style=flat-square" /> | Quizzes, simulations and learning resources |
 
 ---
 
-## 🏥 4. Women's Healthcare Portal – Core Features
-
-### 4.1 Pregnancy Dashboard
-
-A centralized dashboard providing access to important pregnancy-related information.
-
-- Pregnancy progress overview.
-- Quick access to healthcare modules.
-- Pregnancy-related updates.
-- Appointment and activity information.
-- Navigation to different maternal care features.
-
-### 4.2 Daily Check-in
-
-Supports regular tracking of maternal well-being.
-
-- Daily health and comfort check-ins.
-- Mood and symptom-related updates.
-- Tracking of changes in well-being.
-- Organized check-in history.
-
-*Check-ins support self-monitoring and do not replace professional medical assessment.*
-
-### 4.3 Nutrition & Meal Planner
-
-Provides pregnancy-oriented nutrition guidance.
-
-- Indian food and recipe suggestions.
-- Meal recommendations based on pregnancy stage.
-- Dietary preference and allergy considerations.
-- Nutritional information.
-- Meal planning support.
-
-### 4.4 Baby Tracker & Pregnancy Growth
-
-Provides educational pregnancy development information.
-
-- Week-by-week pregnancy progression.
-- Fetal development reference information.
-- Estimated fetal growth visualizations.
-- Ultrasound measurement support.
-- Pregnancy milestone tracking.
-
-*Growth references and visualizations are educational tools, not substitutes for ultrasound examination or clinical diagnosis.*
-
-### 4.5 Ultrasound Report Management
-
-Helps users organize and understand ultrasound-related information.
-
-- Ultrasound report uploads.
-- Report information extraction using Gemini AI.
-- Extraction of available measurements such as BPD, HC, AC and FL.
-- Estimated fetal weight information when available.
-- AI-assisted explanations of medical report terminology.
-- Organized report history.
-
-*AI-generated explanations are informational and must be reviewed with a qualified healthcare professional. They do not provide a medical diagnosis.*
-
-### 4.6 Wellness & Yoga
-
-Supports maternal physical comfort and mental well-being.
-
-- Pregnancy-oriented yoga and wellness guidance.
-- Guided breathing and relaxation routines.
-- Posture-related assistance.
-- MediaPipe-based body landmark analysis.
-- AI-assisted posture snapshot interpretation.
-- Mental wellness resources.
-
-*Exercise and wellness activities should be appropriate to the individual's pregnancy and medical circumstances.*
-
-### 4.7 Appointments & Follow-ups
-
-Helps organize maternal healthcare appointments.
-
-- Appointment management.
-- Doctor and ASHA-related appointment information.
-- Follow-up tracking.
-- Appointment history.
-- Organized healthcare scheduling.
-
-### 4.8 Shopping & Care Store
-
-A dedicated section for maternal and baby-care related products.
-
-- Product categories.
-- Product information and images.
-- Wishlist functionality.
-- Organized product browsing.
-
-### 4.9 Community Support
-
-A community space intended to encourage interaction and support.
-
-- Community posts.
-- Comments and discussions.
-- Voting and engagement.
-- Comment likes.
-- Reporting functionality.
-- Community image support.
-
-### 4.10 Emergency SOS
-
-A prominent emergency assistance feature designed to help users access emergency services and communicate their location.
-
-- Emergency SOS interface.
-- Emergency helpline access through phone links.
-- India emergency number 112.
-- Ambulance helpline access through 108, subject to local availability.
-- Trusted emergency contact management.
-- GPS-based location capture with user permission.
-- Location accuracy and timestamp information.
-- Google Maps location link.
-- Copy and share location options.
-- Optional live location sharing with explicit consent.
-- WhatsApp and SMS sharing options.
-
-**Important:** The feature assists users in contacting emergency services and trusted contacts. It does not independently dispatch an ambulance or guarantee message delivery.
-
----
-
-## 🤝 5. ASHA Saathi Portal
-
-The ASHA portal is designed to support frontline healthcare workers in organizing maternal healthcare activities.
-
-### 5.1 Beneficiary Management
-
-- Organized beneficiary information.
-- Individual pregnancy-related profiles.
-- Access to available patient updates.
-- Patient-wise monitoring.
-
-### 5.2 Risk Prioritization
-
-- Follow-up prioritization.
-- Highlighting pending health checkups.
-- Identification of records requiring attention.
-- Support for organized fieldwork planning.
-
-*Prioritization is intended to support human review and should not be treated as an automated clinical diagnosis.*
-
-### 5.3 Home Visit Management
-
-- Organize home visits.
-- Maintain visit records.
-- Track completed and pending visits.
-- Support follow-up coordination.
-
-### 5.4 Smart Calendar
-
-- Organized visit and appointment schedules.
-- Upcoming activity visibility.
-- Follow-up planning.
-- Calendar-based task management.
-
-### 5.5 Referral & Follow-up Management
-
-- Record referral-related information.
-- Track follow-up activities.
-- Maintain referral history.
-- Support coordination with healthcare professionals.
-
-### 5.6 Maternal Wellness Follow-up
-
-- Access available maternal wellness information.
-- Support screening follow-ups.
-- Identify responses that may require human attention.
-- Facilitate appropriate referral coordination.
-
-### 5.7 Offline-ready Workflows
-
-Designed to support field activities in areas with unreliable connectivity.
-
-- Local draft storage.
-- IndexedDB/local storage-based offline support.
-- Pending synchronization indicators.
-- Retry synchronization workflow.
-
-*Offline support depends on the specific feature and device/browser conditions. It does not mean every platform function is available without internet access.*
-
----
-
-## 🔐 6. Authentication & User Management
-
-MaatruCare uses role-based user experiences for different categories of users.
-
-- Email and password authentication.
-- Continue with Google authentication.
-- Supabase Auth integration.
-- Mother/Patient and ASHA worker role selection.
-- OAuth callback handling.
-- Session persistence and restoration.
-- User profile synchronization.
-- Role-specific portal access.
-
-The authentication system is integrated with the application's backend to associate authenticated users with their respective profiles.
-
----
-
-## 📱 7. Progressive Web App (PWA)
-
-MaatruCare is designed as an installable web application without requiring an APK or Play Store installation.
-
-### PWA Features
-
-- Installable web application.
-- App manifest and application icons.
-- Service worker integration.
-- Add to Home Screen support.
-- Responsive mobile experience.
-- QR-based website access.
-- Offline support for selected workflows.
-- Service worker update handling.
-
-### QR Installation Workflow
-
-1. Open the publicly deployed MaatruCare QR page.
-2. Scan the automatically generated QR code using a mobile device.
-3. Open the public website in a supported browser.
-4. Select Install App or Add to Home Screen.
-5. Confirm installation when prompted.
-6. Launch MaatruCare from the mobile home screen.
-
-**No APK or Play Store download is required.**
-
----
-
-## 🧠 8. AI & Intelligent Technologies
-
-MaatruCare integrates AI-assisted capabilities into selected maternal healthcare workflows.
-
-| Technology | Application |
-|---|---|
-| Google Gemini API | Ultrasound report information extraction |
-| Google Gemini API | Plain-language report explanations |
-| Google Gemini API | Yoga posture snapshot interpretation |
-| MediaPipe | Body landmark and posture analysis |
-| Python / Data Processing | Data analysis and processing where applicable |
-
-AI is used to assist with information extraction and interpretation. It is not intended to replace medical professionals or independently diagnose medical conditions.
-
----
-
-## 🏗️ 9. System Architecture
-
-MaatruCare follows a modular full-stack architecture.
+## ◈ THE TECHNOLOGY BEHIND THE SHIELD
+
+<p align="center">
+  <img src="https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black" />
+  <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" />
+  <img src="https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white" />
+  <img src="https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" />
+  <img src="https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" />
+  <img src="https://img.shields.io/badge/Express-000000?style=for-the-badge&logo=express&logoColor=white" />
+  <img src="https://img.shields.io/badge/Firebase-FFCA28?style=for-the-badge&logo=firebase&logoColor=black" />
+  <img src="https://img.shields.io/badge/Google_Gemini-8E75FF?style=for-the-badge&logo=googlegemini&logoColor=white" />
+</p>
+
+### Architecture at a Glance
 
 ```mermaid
 flowchart TB
-    A["MAATRUCARE PLATFORM"]
+    U(["👤 USER"])
 
-    A --> B["Women's Healthcare Portal"]
-    A --> C["ASHA Saathi Portal"]
+    U --> UI["CYBERSHIELD WEB INTERFACE"]
 
-    B --> D["Pregnancy Monitoring"]
-    B --> E["Nutrition & Wellness"]
-    B --> F["Baby Tracker & Ultrasound"]
-    B --> G["Appointments & Community"]
-    B --> H["Emergency SOS"]
+    UI --> A["PREVENTION"]
+    UI --> B["PROTECTION"]
+    UI --> C["AWARENESS"]
 
-    C --> I["Beneficiary Management"]
-    C --> J["Risk Prioritization"]
-    C --> K["Visits & Calendar"]
-    C --> L["Referrals & Follow-ups"]
+    A --> D["Education & Threat Recognition"]
+    B --> E["URL / QR / Permission Analysis"]
+    C --> F["Simulations / Quizzes / Learning"]
 
-    D --> M["Express Backend & API"]
-    E --> M
-    F --> M
-    G --> M
-    H --> M
-    I --> M
-    J --> M
-    K --> M
-    L --> M
+    D --> G["EXPRESS BACKEND"]
+    E --> G
+    F --> G
 
-    M --> N[("Supabase PostgreSQL")]
-    M --> O["Supabase Authentication"]
-    M --> P["File Storage"]
+    G --> H["SECURITY VALIDATION"]
+    H --> I["THREAT ANALYSIS ENGINE"]
+    I --> J["GEMINI AI"]
+    I --> K["RULE-BASED CHECKS"]
 
-    M --> Q["Gemini AI Services"]
-    Q --> R["AI-assisted Processing"]
+    G --> L["FIREBASE AUTH"]
+    G --> M["CLOUD FIRESTORE"]
+    G --> N["OPTIONAL POSTGRESQL"]
 
-    C --> S["Offline Draft Storage"]
-```
+    J --> O["THREAT EXPLANATION"]
+    K --> O
 
-### Architecture Layers
-
-1. **Frontend:** React-based role-specific user interfaces.
-2. **Backend:** Express.js API layer for application operations.
-3. **Database:** Supabase PostgreSQL for persistent application data.
-4. **Authentication:** Supabase Auth for user authentication.
-5. **Storage:** Supabase Storage for configured file-storage workflows.
-6. **AI Integration:** Gemini API for selected AI-assisted functions.
-7. **Offline Layer:** Browser-based local storage for supported offline workflows.
-
----
-
-## 🛠️ 10. Technology Stack
-
-| Layer | Technologies |
-|---|---|
-| Frontend | React 19, TypeScript |
-| Styling | Tailwind CSS |
-| Build Tool | Vite |
-| Backend | Node.js, Express 5 |
-| Database | Supabase PostgreSQL |
-| Authentication | Supabase Auth |
-| Database Client | Supabase JavaScript Client |
-| AI Integration | Google Gemini API |
-| Computer Vision | MediaPipe |
-| Charts & Analytics | Recharts |
-| PDF Generation | jsPDF |
-| Offline Storage | IndexedDB, localStorage |
-| PWA | Web App Manifest, Service Worker, Vite PWA tooling |
-| Version Control | Git, GitHub |
-| Deployment | Google Cloud Run through Google AI Studio publishing |
-
----
-
-## 🗄️ 11. Database Design
-
-MaatruCare uses Supabase PostgreSQL for structured application data.
-
-The current database schema includes the following 18 tables:
-
-| No. | Table | Purpose |
-|---:|---|---|
-| 1 | users | User profiles |
-| 2 | portal_states | Portal-related state |
-| 3 | pregnancy_profiles | Pregnancy profile information |
-| 4 | ultrasound_reports | Ultrasound report records |
-| 5 | appointments | Appointment information |
-| 6 | form_submissions | Submitted form records |
-| 7 | shop_categories | Shopping categories |
-| 8 | shop_products | Product information |
-| 9 | shop_wishlist_items | Wishlist records |
-| 10 | community_posts | Community posts |
-| 11 | community_comments | Post comments |
-| 12 | community_votes | Community voting |
-| 13 | community_comment_likes | Comment engagement |
-| 14 | community_reports | Reported community content |
-| 15 | emergency_contacts | Trusted emergency contacts |
-| 16 | emergency_sessions | Emergency assistance sessions |
-| 17 | emergency_locations | Location information |
-| 18 | emergency_notifications | Emergency notification records |
-
-Additional file-storage buckets are configured in Supabase Storage:
-
-- `ultrasound-reports` – private ultrasound report storage.
-- `shop-images` – product images.
-- `community-images` – community images.
-
-Storage access policies and authentication requirements should be reviewed before production use.
-
----
-
-## 📂 12. Project Structure
-
-The application is organized into frontend modules, shared components, backend services and supporting configuration files.
-
-```text
-MaatruCare/
-│
-├── src/
-│   ├── auth/
-│   │
-│   ├── pages/
-│   │
-│   ├── shared/
-│   │   └── components/
-│   │
-│   ├── pwa/
-│   │
-│   ├── asha-portal/
-│   │   └── data/
-│   │
-│   ├── pregnancy-portal/
-│   │   ├── general/
-│   │   │   └── data/
-│   │   └── stress-mood/
-│   │
-│   ├── db/
-│   └── lib/
-│
-├── public/
-│   ├── icons/
-│   └── manifest.json
-│
-├── data/
-│
-├── supabase/
-│   └── schema.sql
-│
-├── server.ts
-├── vite.config.ts
-├── package.json
-├── .env.example
-├── .gitignore
-└── README.md
-```
-
-*The structure above is a high-level representation. Individual files and modules may evolve as development continues.*
-
----
-
-## 🚀 13. Live Application
-
-**Live Website:**  
-https://maatrucare-429519540900.asia-south1.run.app
-
-**Mobile QR & Installation Page:**  
-https://maatrucare-429519540900.asia-south1.run.app/qr
-
-The platform can be accessed through a modern web browser on desktop and mobile devices.
-
----
-
-## ⚙️ 14. Local Setup & Installation
-
-### Prerequisites
-
-- Node.js (compatible with the project's configured dependencies).
-- npm.
-- Git.
-- Supabase project.
-- Google Gemini API key for AI-assisted features.
-
-### Step 1: Clone the Repository
-
-```bash
-git clone https://github.com/404CODER/MaatruCare.git
-```
-
-### Step 2: Navigate to the Project
-
-```bash
-cd MaatruCare
-```
-
-### Step 3: Install Dependencies
-
-```bash
-npm install
-```
-
-### Step 4: Configure Environment Variables
-
-Create a local `.env` file using `.env.example` as a reference.
-
-Configure the required environment variables:
-
-```env
-SUPABASE_URL=
-SUPABASE_PUBLISHABLE_KEY=
-SUPABASE_SERVICE_ROLE_KEY=
-
-VITE_SUPABASE_URL=
-VITE_SUPABASE_PUBLISHABLE_KEY=
-
-GEMINI_API_KEY=
-
-VITE_PUBLIC_APP_URL=
-```
-
-**Security Notes:**
-
-- Never commit `.env` files.
-- Never expose the Supabase service-role key in frontend code.
-- Keep Gemini API credentials on the server side.
-- Use the publishable Supabase key for frontend client initialization.
-- Configure production secrets through the deployment platform's secure environment settings.
-
-### Step 5: Run the Application
-
-Use the development scripts defined in `package.json`.
-
-```bash
-npm run dev
-```
-
-If the project uses separate frontend and backend scripts, run them according to the available package scripts.
-
-### Step 6: Build for Production
-
-```bash
-npm run build
+    O --> P(["🛡️ SAFER DIGITAL DECISIONS"])
 ```
 
 ---
 
-## 🔒 15. Privacy, Security & Responsible Use
+## ◈ A RESPONSIBLE APPROACH TO CYBERSECURITY
 
-MaatruCare handles information related to maternal healthcare, so responsible data handling is an important part of the platform.
+CyberShield is designed to support users, not create a false sense of security.
 
-The application includes:
+- AI-generated assessments are advisory.
+- Website inspection cannot guarantee malicious-site detection.
+- Permission assessment is not a full malware scan.
+- Evidence organization does not constitute certified digital forensics.
+- Official complaints must be submitted through the appropriate government channels.
 
-- Supabase-based authentication.
-- Authenticated user identity and profile association.
-- Role-specific application interfaces.
-- Private ultrasound report storage.
-- Storage access policies.
-- Emergency contact and location workflows.
-- Server-side API handling.
-- Environment-based credential configuration.
-
-### Responsible AI & Healthcare Use
-
-- AI-assisted outputs are informational.
-- Medical reports should be reviewed by qualified healthcare professionals.
-- Pregnancy growth references are not individual clinical measurements.
-- Screening information is not a diagnosis.
-- Emergency contact and location sharing require user action and permission.
-
-**MaatruCare is a healthcare support and coordination platform, not a replacement for professional medical care.**
+**Our objective is informed digital behaviour—not promises of perfect security.**
 
 ---
-
-## 🔮 16. Future Scope
-
-Potential areas for further development include:
-
-- Deeper integration between maternal and ASHA workflows.
-- More comprehensive multilingual accessibility.
-- Improved offline synchronization and conflict handling.
-- Enhanced maternal healthcare analytics.
-- More advanced appointment and follow-up notifications.
-- Expanded healthcare professional workflows.
-- Improved accessibility for low-bandwidth environments.
-- Further validation of AI-assisted healthcare features.
-- Enhanced security testing and production-readiness auditing.
-
----
-
-## 👥 17. Project Information
-
-| Field | Details |
-|---|---|
-| Project Name | MaatruCare |
-| Domain | Healthcare Technology |
-| Category | Digital Maternal Healthcare |
-| Primary Users | Pregnant Women, Families, ASHA Workers |
-| Platform | Web Application & PWA |
-| Event | HackBites 4.0 |
-| Frontend | React + TypeScript |
-| Backend | Node.js + Express |
-| Database | Supabase PostgreSQL |
-| AI Integration | Google Gemini |
-| Deployment | Google Cloud Run |
-
----
-
-## 🌸 18. Our Mission
-
-> **Empowering Mothers. Supporting ASHA Workers. Connecting Maternal Care.**
-
-MaatruCare aims to bring maternal healthcare support, pregnancy monitoring and community-level coordination together through accessible digital technology.
-
-We believe that better-connected information and more organized follow-ups can help create a stronger support system for mothers throughout their pregnancy journey.
 
 <p align="center">
-  <strong>🌸 MaatruCare – Connected Care for Every Mother.</strong>
+  <img src="https://img.shields.io/badge/BUILT_WITH-TECHNOLOGY_&_PURPOSE-071A2C?style=for-the-badge" />
+</p>
+
+<h3 align="center">🛡️ CYBERSHIELD</h3>
+
+<p align="center">
+  <strong>Prevention. Protection. Awareness.</strong>
+  <br/>
+  <em>Because the strongest firewall begins with an informed user.</em>
+  <br/><br/>
+  <a href="https://mycybershield.ai.studio/">Explore the Live Platform</a>
 </p>
